@@ -223,7 +223,7 @@ private fun HomeContent(
             }
             is EngineInitState.Failed -> item(key = "engine-failed") {
                 InlineNotice(
-                    text = "${engineInit.error.title} Update the engine from Settings or try again.",
+                    text = "${engineInit.error.title} ${engineInit.error.detail}",
                     isError = true,
                     action = {
                         TextAction(

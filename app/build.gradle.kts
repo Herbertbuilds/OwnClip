@@ -60,17 +60,17 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = true
-            isShrinkResources = true
+            // R8 minification breaks the bundled engine (youtubedl-android +
+            // Jackson do a lot of reflection); keep the release unminified so
+            // it behaves exactly like the debug build. Signing is the only
+            // real difference.
+            isMinifyEnabled = false
+            isShrinkResources = false
             signingConfig = if (hasReleaseKeystore) {
                 signingConfigs.getByName("release")
             } else {
                 signingConfigs.getByName("debug")
             }
-            proguardFiles(
-                getDefaultProguardFile("proguard-android-optimize.txt"),
-                "proguard-rules.pro",
-            )
         }
     }
 

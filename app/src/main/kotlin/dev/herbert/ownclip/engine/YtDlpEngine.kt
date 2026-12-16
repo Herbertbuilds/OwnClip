@@ -52,7 +52,9 @@ class YtDlpEngine(context: Context) : VideoEngine {
                     initialized = true
                     _initState.value = EngineInitState.Ready
                 } catch (e: Throwable) {
-                    val mapped = ErrorMapper.map(e.message ?: e.toString())
+                    val described = describeCauseChain(e)
+                    android.util.Log.e("OwnClipEngine", "engine init failed: $described", e)
+                    val mapped = ErrorMapper.map(described)
                     _initState.value = EngineInitState.Failed(mapped)
                     throw UserFacingException(mapped)
                 }
@@ -63,6 +65,26 @@ class YtDlpEngine(context: Context) : VideoEngine {
     private suspend fun ensureReady() {
         if (initialized) return
         initialize()
+    }
+
+    /** Flattens a throwable's cause chain into one line per hop for error copy. */
+    private fun describeCauseChain(e: Throwable): String {
+        val parts = mutableListOf<String>()
+        var current: Throwable? = e
+        var depth = 0
+        while (current != null && depth < 6) {
+            val frame = current.stackTrace.firstOrNull()
+            parts += buildString {
+                append(current.javaClass.name)
+                current.message?.let { append(": ").append(it) }
+                frame?.let {
+                    append(" @ ").append(it.className).append(".").append(it.methodName)
+                }
+            }
+            current = current.cause
+            depth++
+        }
+        return parts.joinToString("\n")
     }
 
     override suspend fun fetchInfo(
