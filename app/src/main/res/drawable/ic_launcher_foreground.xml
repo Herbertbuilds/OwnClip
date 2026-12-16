@@ -4,17 +4,19 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
     <group
-        android:scaleX="0.2109375"
-        android:scaleY="0.2109375">
+        android:scaleX="0.16875"
+        android:scaleY="0.16875"
+        android:translateX="10.8"
+        android:translateY="13.0">
         <path
-            android:fillColor="#FBFAF5"
-            android:strokeColor="#FBFAF5"
+            android:fillColor="#2447D8"
+            android:strokeColor="#2447D8"
             android:strokeWidth="28"
             android:strokeLineJoin="round"
             android:pathData="M168,124 L344,124 L256,300 Z" />
         <path
             android:fillColor="@android:color/transparent"
-            android:strokeColor="#FBFAF5"
+            android:strokeColor="#2447D8"
             android:strokeWidth="34"
             android:strokeLineCap="round"
             android:strokeLineJoin="round"

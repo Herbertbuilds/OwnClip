@@ -1,7 +1,10 @@
 # OwnClip icon directions
 
-Chosen direction: **4 · Down play**. It is now the launcher icon in
-`app/src/main/res/drawable/ic_launcher_foreground.xml`.
+Chosen direction: **4 · Down play**. It ships as a **blue mark on a white
+tile**, with the mark scaled to 80% for more breathing room. The launcher
+foreground lives in
+`app/src/main/res/drawable/ic_launcher_foreground.xml`; the 512 px preview is
+`chosen-white-blue.png`.
 
 Five launcher-icon mockups on the same blue (`#2447D8`) and off-white
 (`#FBFAF5`) palette. `contact-sheet.png` shows all of them at 280 px; each
