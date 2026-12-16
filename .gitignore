@@ -15,3 +15,8 @@ DESIGN.md
 
 # Kotlin compiler session artifacts
 .kotlin/
+
+# Release signing — never commit these
+keystore.properties
+*.keystore
+*.jks
