@@ -142,6 +142,28 @@ class JobStoreTest {
     }
 
     @Test
+    fun transientUpdateSkipsDiskUntilARealUpdate() {
+        val file = File(temp.root, "jobs.json")
+        val store = JobStore(file)
+        store.load()
+        store.add(job("a"))
+
+        store.updateTransient("a") { it.copy(progress = 64f, etaSeconds = 12L) }
+        assertEquals(64f, store.get("a")?.progress)
+
+        val reloaded = JobStore(file)
+        reloaded.load()
+        assertEquals(0f, reloaded.get("a")?.progress)
+        assertNull(reloaded.get("a")?.etaSeconds)
+
+        store.update("a") { it.copy(status = JobStatus.DONE, progress = 100f) }
+        val final = JobStore(file)
+        final.load()
+        assertEquals(JobStatus.DONE, final.get("a")?.status)
+        assertEquals(100f, final.get("a")?.progress)
+    }
+
+    @Test
     fun malformedFileLoadsEmptyWithoutThrowing() {
         val file = File(temp.root, "jobs.json")
         file.writeText("{not json at all")

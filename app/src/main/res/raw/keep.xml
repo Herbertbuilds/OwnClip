@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The yt-dlp engine binary is read by name at runtime
+  (openRawResource(R.raw.ytdlp)). Resource shrinking cannot see that use once
+  R8 inlines the R constant, so keep it explicitly or release builds lose the
+  engine and every download fails.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@raw/ytdlp" />

@@ -155,7 +155,7 @@ class DownloadService : Service() {
 
         try {
             val file = graph.engine.download(initial) { update ->
-                store.update(id) { cur ->
+                store.updateTransient(id) { cur ->
                     cur.copy(
                         stage = update.stage,
                         progress = update.progress,

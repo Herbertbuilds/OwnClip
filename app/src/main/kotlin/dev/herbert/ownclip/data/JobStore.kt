@@ -38,6 +38,19 @@ class JobStore(private val file: File) {
     fun get(id: String): DownloadJob? = synchronized(lock) { _jobs.value.firstOrNull { it.id == id } }
 
     fun update(id: String, transform: (DownloadJob) -> DownloadJob) {
+        updateInternal(id, persistChange = true, transform)
+    }
+
+    /** Updates progress in memory without rewriting jobs.json on every tick. */
+    fun updateTransient(id: String, transform: (DownloadJob) -> DownloadJob) {
+        updateInternal(id, persistChange = false, transform)
+    }
+
+    private fun updateInternal(
+        id: String,
+        persistChange: Boolean,
+        transform: (DownloadJob) -> DownloadJob,
+    ) {
         synchronized(lock) {
             val current = _jobs.value
             var changed = false
@@ -52,7 +65,7 @@ class JobStore(private val file: File) {
             }
             if (changed) {
                 _jobs.value = next
-                persist(next)
+                if (persistChange) persist(next)
             }
         }
     }

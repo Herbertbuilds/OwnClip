@@ -13,6 +13,8 @@ class JobCopyTest {
         progress: Float = 0f,
         stage: String? = null,
         etaSeconds: Long? = null,
+        estimatedBytes: Long? = null,
+        sizeBytes: Long? = null,
     ) = DownloadJob(
         id = "job-1",
         url = "https://youtu.be/abc",
@@ -23,6 +25,8 @@ class JobCopyTest {
         progress = progress,
         stage = stage,
         etaSeconds = etaSeconds,
+        estimatedBytes = estimatedBytes,
+        sizeBytes = sizeBytes,
     )
 
     @Test
@@ -31,18 +35,30 @@ class JobCopyTest {
     }
 
     @Test
-    fun downloadingVideoWithEta() {
+    fun downloadingVideoShowsEstimatedSizeAndEta() {
         assertEquals(
-            "Downloading video · 64% · 0:38 left",
-            JobCopy.progressText(job(progress = 64f, stage = "video", etaSeconds = 38)),
+            "Downloading video · 64% · 72 MB · 0:38 left",
+            JobCopy.progressText(
+                job(progress = 64f, stage = "video", etaSeconds = 38, estimatedBytes = 72_000_000L),
+            ),
         )
     }
 
     @Test
-    fun downloadingAudioWithoutEta() {
+    fun downloadingAudioWithoutSizeOrEta() {
         assertEquals(
             "Downloading audio · 67%",
             JobCopy.progressText(job(progress = 67f, stage = "audio")),
+        )
+    }
+
+    @Test
+    fun finishedSizeWinsOverEstimate() {
+        assertEquals(
+            "Downloading video · 90% · 744 KB",
+            JobCopy.progressText(
+                job(progress = 90f, stage = "video", estimatedBytes = 900_000L, sizeBytes = 744_412L),
+            ),
         )
     }
 

@@ -19,7 +19,11 @@ object JobCopy {
             else -> {
                 val stage = if (job.stage == "audio") "audio" else "video"
                 val percent = job.progress.roundToInt().coerceIn(0, 100)
-                val base = "Downloading $stage · $percent%"
+                val size = Formatters.bytes(job.sizeBytes ?: job.estimatedBytes)
+                val base = buildString {
+                    append("Downloading $stage · $percent%")
+                    if (size != null) append(" · $size")
+                }
                 val eta = job.etaSeconds?.let { Formatters.duration(it.toInt()) }
                 if (eta != null) "$base · $eta left" else base
             }
