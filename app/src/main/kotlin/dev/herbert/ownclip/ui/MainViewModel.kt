@@ -199,6 +199,10 @@ class MainViewModel(
         cancelDownload(id)
     }
 
+    fun clearHistory() {
+        store.updateAll { jobs -> jobs.filter { it.status.isActive } }
+    }
+
     fun selectDestination(treeUri: String): Boolean {
         val selected = destinations.select(treeUri)
         if (selected) _destination.value = destinations.current()

@@ -359,6 +359,31 @@ class MainViewModelTest {
     }
 
     @Test
+    fun clearHistoryKeepsActiveDownloads() = runTest(dispatcher) {
+        val vm = viewModel()
+        val active = sampleJob("active", JobStatus.DOWNLOADING)
+        store.updateAll {
+            listOf(
+                active,
+                sampleJob("done", JobStatus.DONE),
+                sampleJob("failed", JobStatus.FAILED),
+                sampleJob("interrupted", JobStatus.INTERRUPTED),
+            )
+        }
+
+        vm.clearHistory()
+
+        assertEquals(listOf(active), vm.jobs.value)
+    }
+
+    @Test
+    fun clearHistoryLeavesAnEmptyListEmpty() = runTest(dispatcher) {
+        val vm = viewModel()
+        vm.clearHistory()
+        assertTrue(vm.jobs.value.isEmpty())
+    }
+
+    @Test
     fun removeAndCancelJobDelegate() = runTest(dispatcher) {
         val vm = viewModel()
         val failed = sampleJob("failed", JobStatus.FAILED)

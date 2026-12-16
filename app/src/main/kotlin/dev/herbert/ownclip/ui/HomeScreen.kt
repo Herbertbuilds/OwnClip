@@ -170,6 +170,7 @@ fun OwnClipRoot(
             updateState = updateState,
             canUpdate = jobs.none { it.status.isActive },
             destination = destination,
+            hasHistory = jobs.any { !it.status.isActive },
             onUpdate = viewModel::updateEngine,
             onChooseFolder = { uri ->
                 if (!viewModel.selectDestination(uri)) {
@@ -180,6 +181,7 @@ fun OwnClipRoot(
                     }
                 }
             },
+            onClearHistory = viewModel::clearHistory,
             onDismiss = { showSettings = false },
         )
     }

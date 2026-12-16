@@ -15,7 +15,8 @@ analytics, or server.
 - One download at a time in a foreground service, with a progress notification
   and Cancel.
 - Saved history with a retry action for failures and an interrupted-download
-  notice when the app was closed mid-download.
+  notice when the app was closed mid-download. Clear history in Settings
+  removes those entries without deleting the videos.
 - Settings with the current yt-dlp version and an Update engine button. The
   bundled engine is yt-dlp + ffmpeg from `youtubedl-android`.
 - Choose where files go: the default is `Movies/OwnClip`, and Change folder in
