@@ -36,6 +36,13 @@ class ErrorMapperTest {
     }
 
     @Test
+    fun unavailableVideoIsNotExtractorError() {
+        val mapped = ErrorMapper.map("ERROR: [youtube] aaaaaaaaaaa: This video is unavailable")
+        assertEquals("This video isn't available.", mapped.title)
+        assertFalse(mapped.isExtractor)
+    }
+
+    @Test
     fun networkFailure() {
         assertEquals(
             "Couldn't reach the platform. Check your connection.",

@@ -1,55 +1,51 @@
 package dev.herbert.ownclip
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.viewmodel.compose.viewModel
+import dev.herbert.ownclip.ui.MainViewModel
+import dev.herbert.ownclip.ui.OwnClipRoot
+import dev.herbert.ownclip.ui.theme.OwnClipTheme
 
 class MainActivity : ComponentActivity() {
+
+    private var pendingShare by mutableStateOf<String?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { App() }
-    }
-}
-
-@Composable
-fun App() {
-    MaterialTheme {
-        Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-                    .padding(24.dp),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(
-                    text = "OwnClip",
-                    style = MaterialTheme.typography.headlineMedium,
-                )
-                Text(
-                    text = "Toolchain is warm.",
-                    style = MaterialTheme.typography.bodyMedium,
+        enableEdgeToEdge()
+        if (savedInstanceState == null) captureShare(intent)
+        setContent {
+            OwnClipTheme {
+                val vm: MainViewModel = viewModel(factory = MainViewModel.factory(application))
+                OwnClipRoot(
+                    viewModel = vm,
+                    pendingShare = pendingShare,
+                    onShareConsumed = { pendingShare = null },
                 )
             }
         }
     }
-}
 
-@Preview(showBackground = true)
-@Composable
-private fun AppPreview() {
-    App()
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        captureShare(intent)
+    }
+
+    private fun captureShare(intent: Intent?) {
+        if (intent?.action != Intent.ACTION_SEND) return
+        if (!intent.type.orEmpty().startsWith("text/")) return
+        val text = intent.getStringExtra(Intent.EXTRA_TEXT)
+            ?: intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
+        if (!text.isNullOrBlank()) {
+            pendingShare = text
+        }
+    }
 }

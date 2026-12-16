@@ -43,6 +43,13 @@ object ErrorMapper {
             t.contains("unsupported url") ->
                 MappedError("This link isn't supported yet.", detail)
 
+            t.contains("video unavailable") ||
+                t.contains("this video is unavailable") ||
+                t.contains("has been removed") ||
+                t.contains("no longer available") ||
+                t.contains("video has been deleted") ->
+                MappedError("This video isn't available.", detail)
+
             t.contains("sign in to confirm") ||
                 t.contains("not a bot") ||
                 t.contains("http error 403") ||
