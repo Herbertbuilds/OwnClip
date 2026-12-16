@@ -9,3 +9,6 @@ captures/
 
 # Local planning/spec files — not tracked
 docs/superpowers/
+
+# Local visual design notes
+DESIGN.md
