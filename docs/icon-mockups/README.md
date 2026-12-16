@@ -1,5 +1,8 @@
 # OwnClip icon directions
 
+Chosen direction: **4 · Down play**. It is now the launcher icon in
+`app/src/main/res/drawable/ic_launcher_foreground.xml`.
+
 Five launcher-icon mockups on the same blue (`#2447D8`) and off-white
 (`#FBFAF5`) palette. `contact-sheet.png` shows all of them at 280 px; each
 concept also has a 512 px PNG and the source SVG.
