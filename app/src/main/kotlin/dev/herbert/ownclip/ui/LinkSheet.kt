@@ -42,6 +42,7 @@ import dev.herbert.ownclip.data.QualityOption
 fun LinkSheet(
     preview: PreviewState,
     updateState: EngineUpdateState,
+    destinationLabel: String,
     onSelectQuality: (String) -> Unit,
     onRetry: () -> Unit,
     onUpdateEngine: () -> Unit,
@@ -72,6 +73,7 @@ fun LinkSheet(
                     preview = preview,
                     video = phase.video,
                     selected = phase.selected,
+                    destinationLabel = destinationLabel,
                     onSelectQuality = onSelectQuality,
                     onDownload = onDownload,
                 )
@@ -125,6 +127,7 @@ private fun LoadedContent(
     preview: PreviewState,
     video: dev.herbert.ownclip.data.FetchedVideo,
     selected: QualityOption,
+    destinationLabel: String,
     onSelectQuality: (String) -> Unit,
     onDownload: () -> Unit,
 ) {
@@ -200,7 +203,7 @@ private fun LoadedContent(
     )
     Spacer(Modifier.height(8.dp))
     Text(
-        text = "Saves to Movies/OwnClip.",
+        text = "Saves to $destinationLabel.",
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )

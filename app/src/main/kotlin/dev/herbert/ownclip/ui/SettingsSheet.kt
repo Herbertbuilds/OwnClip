@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -23,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import dev.herbert.ownclip.media.DownloadDestination
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -30,7 +33,9 @@ fun SettingsSheet(
     engineVersion: String,
     updateState: EngineUpdateState,
     canUpdate: Boolean,
+    destination: DownloadDestination,
     onUpdate: () -> Unit,
+    onChooseFolder: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -38,6 +43,11 @@ fun SettingsSheet(
         runCatching {
             context.packageManager.getPackageInfo(context.packageName, 0).versionName
         }.getOrNull() ?: "1.0"
+    }
+    val folderPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocumentTree(),
+    ) { uri ->
+        if (uri != null) onChooseFolder(uri.toString())
     }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val updating = updateState is EngineUpdateState.Updating
@@ -83,7 +93,7 @@ fun SettingsSheet(
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Spacer(Modifier.height(12.dp))
-            PrimaryLabelButton(
+            SecondaryLabelButton(
                 text = if (updating) "Updating…" else "Update engine",
                 onClick = onUpdate,
                 enabled = canUpdate && !updating,
@@ -129,15 +139,26 @@ fun SettingsSheet(
             )
             Spacer(Modifier.height(8.dp))
             Text(
-                text = "Saved to Movies/OwnClip",
+                text = "Saved to ${destination.label}",
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Spacer(Modifier.height(4.dp))
             Text(
-                text = "Finished MP4s are saved here and show up in Gallery and Files.",
+                text = if (destination.isCustom) {
+                    "MP4s are written into this folder. Files shows them; " +
+                        "Gallery may only index folders inside Movies or DCIM."
+                } else {
+                    "Finished MP4s are saved here and show up in Gallery and Files."
+                },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(12.dp))
+            SecondaryLabelButton(
+                text = "Change folder",
+                onClick = { folderPicker.launch(null) },
+                modifier = Modifier.fillMaxWidth(),
             )
 
             Spacer(Modifier.height(22.dp))

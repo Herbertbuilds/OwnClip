@@ -15,6 +15,8 @@ import dev.herbert.ownclip.engine.EngineInitState
 import dev.herbert.ownclip.engine.UserFacingException
 import dev.herbert.ownclip.engine.EngineUpdate
 import dev.herbert.ownclip.engine.VideoEngine
+import dev.herbert.ownclip.media.DestinationStore
+import dev.herbert.ownclip.media.DownloadDestination
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -90,8 +92,22 @@ class MainViewModelTest {
         override fun cleanupStaleDownloads(activeJobIds: Set<String>) {}
     }
 
+    private class FakeDestinations : DestinationStore {
+        var destination = DownloadDestination(null, DownloadDestination.DEFAULT_LABEL)
+        var selectResult = true
+
+        override fun current(): DownloadDestination = destination
+
+        override fun select(treeUri: String): Boolean {
+            if (!selectResult) return false
+            destination = DownloadDestination(treeUri, "My clips")
+            return true
+        }
+    }
+
     private lateinit var engine: FakeEngine
     private lateinit var store: JobStore
+    private val destinations = FakeDestinations()
     private val started = mutableListOf<String>()
     private val canceled = mutableListOf<String>()
     private var free: Long = 10_000_000_000L
@@ -105,6 +121,8 @@ class MainViewModelTest {
         started.clear()
         canceled.clear()
         free = 10_000_000_000L
+        destinations.selectResult = true
+        destinations.destination = DownloadDestination(null, DownloadDestination.DEFAULT_LABEL)
     }
 
     @After
@@ -118,8 +136,33 @@ class MainViewModelTest {
         startDownload = { started += it },
         cancelDownload = { canceled += it },
         freeBytes = { free },
+        destinations = destinations,
         now = { 1_000L },
     )
+
+    @Test
+    fun destinationDefaultsToDefaultFolder() = runTest(dispatcher) {
+        val vm = viewModel()
+        assertEquals("Movies/OwnClip", vm.destination.value.label)
+        assertFalse(vm.destination.value.isCustom)
+    }
+
+    @Test
+    fun selectDestinationUpdatesLabel() = runTest(dispatcher) {
+        val vm = viewModel()
+        assertTrue(vm.selectDestination("content://tree/1"))
+        assertEquals("My clips", vm.destination.value.label)
+        assertTrue(vm.destination.value.isCustom)
+    }
+
+    @Test
+    fun selectDestinationKeepsOldFolderWhenRefused() = runTest(dispatcher) {
+        val vm = viewModel()
+        destinations.selectResult = false
+        assertFalse(vm.selectDestination("content://tree/1"))
+        assertEquals("Movies/OwnClip", vm.destination.value.label)
+        assertFalse(vm.destination.value.isCustom)
+    }
 
     @Test
     fun validTextLoadsPreviewWithBestSelected() = runTest(dispatcher) {

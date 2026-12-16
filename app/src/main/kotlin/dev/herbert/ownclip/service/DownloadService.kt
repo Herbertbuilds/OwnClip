@@ -202,6 +202,7 @@ class DownloadService : Service() {
                 Notifications.postDone(
                     this,
                     done,
+                    graph.locations.current().label,
                     openAppPendingIntent(),
                     openVideoPendingIntent(done),
                 )

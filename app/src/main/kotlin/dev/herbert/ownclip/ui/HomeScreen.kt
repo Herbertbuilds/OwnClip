@@ -56,6 +56,7 @@ fun OwnClipRoot(
     val engineVersion by viewModel.engineVersion.collectAsStateWithLifecycle()
     val preview by viewModel.preview.collectAsStateWithLifecycle()
     val updateState by viewModel.updateState.collectAsStateWithLifecycle()
+    val destination by viewModel.destination.collectAsStateWithLifecycle()
 
     var showSettings by rememberSaveable { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
@@ -124,6 +125,7 @@ fun OwnClipRoot(
                 engineInit = engineInit,
                 nowMs = nowMs,
                 pasteEnabled = pasteEnabled,
+                destinationLabel = destination.label,
                 onPaste = ::pasteFromClipboard,
                 onRetryInit = viewModel::retryInit,
                 onCancelJob = viewModel::cancelJob,
@@ -141,6 +143,7 @@ fun OwnClipRoot(
         LinkSheet(
             preview = current,
             updateState = updateState,
+            destinationLabel = destination.label,
             onSelectQuality = viewModel::selectQuality,
             onRetry = viewModel::retryFetch,
             onUpdateEngine = viewModel::updateEngine,
@@ -166,7 +169,17 @@ fun OwnClipRoot(
             engineVersion = engineVersion,
             updateState = updateState,
             canUpdate = jobs.none { it.status.isActive },
+            destination = destination,
             onUpdate = viewModel::updateEngine,
+            onChooseFolder = { uri ->
+                if (!viewModel.selectDestination(uri)) {
+                    scope.launch {
+                        snackbarHostState.showSnackbar(
+                            "Couldn't use that folder. Pick another one.",
+                        )
+                    }
+                }
+            },
             onDismiss = { showSettings = false },
         )
     }
@@ -178,6 +191,7 @@ private fun HomeContent(
     engineInit: EngineInitState,
     nowMs: Long,
     pasteEnabled: Boolean,
+    destinationLabel: String,
     onPaste: () -> Unit,
     onRetryInit: () -> Unit,
     onCancelJob: (String) -> Unit,
@@ -224,7 +238,11 @@ private fun HomeContent(
 
         if (!hasAny) {
             item(key = "empty") {
-                EmptyState(onPaste = onPaste, pasteEnabled = pasteEnabled)
+                EmptyState(
+                    onPaste = onPaste,
+                    pasteEnabled = pasteEnabled,
+                    destinationLabel = destinationLabel,
+                )
             }
         } else {
             if (active.isNotEmpty()) {
@@ -266,7 +284,7 @@ private fun HomeContent(
                     SectionHeader(
                         title = "Saved",
                         count = saved.size,
-                        meta = "Movies/OwnClip",
+                        meta = destinationLabel,
                     )
                     Spacer(Modifier.height(4.dp))
                 }

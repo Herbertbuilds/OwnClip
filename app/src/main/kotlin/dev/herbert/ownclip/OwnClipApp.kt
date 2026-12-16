@@ -6,7 +6,8 @@ import dev.herbert.ownclip.data.JobStore
 import dev.herbert.ownclip.data.isActive
 import dev.herbert.ownclip.engine.VideoEngine
 import dev.herbert.ownclip.engine.YtDlpEngine
-import dev.herbert.ownclip.media.MediaStoreSaver
+import dev.herbert.ownclip.media.DownloadLocations
+import dev.herbert.ownclip.media.VideoSaver
 import dev.herbert.ownclip.service.Notifications
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -30,7 +31,8 @@ class AppGraph(context: Context) {
 
     val jobStore = JobStore(File(app.filesDir, "jobs.json"))
     val engine: VideoEngine = YtDlpEngine(app)
-    val saver = MediaStoreSaver(app)
+    val locations = DownloadLocations(app)
+    val saver = VideoSaver(app, locations)
 
     fun start() {
         jobStore.load()

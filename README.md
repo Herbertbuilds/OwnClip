@@ -18,10 +18,14 @@ analytics, or server.
   notice when the app was closed mid-download.
 - Settings with the current yt-dlp version and an Update engine button. The
   bundled engine is yt-dlp + ffmpeg from `youtubedl-android`.
+- Choose where files go: the default is `Movies/OwnClip`, and Change folder in
+  Settings picks any folder through Android's folder picker.
 
-Files land in `Movies/OwnClip` through MediaStore, so they appear in Gallery
-and Files. A download briefly uses the app cache while yt-dlp merges video and
-audio; the cache is cleaned after every job.
+Files land in `Movies/OwnClip` by default through MediaStore, so they appear in
+Gallery and Files. A picked folder is written through Android's Storage Access
+Framework and keeps its permission across restarts. A download briefly uses the
+app cache while yt-dlp merges video and audio; the cache is cleaned after every
+job.
 
 ## Requirements
 
@@ -59,6 +63,8 @@ Then share a video link to OwnClip, or open the app and paste one.
 - Extraction is unofficial and depends on yt-dlp. Platforms change things; if a
   link stops working, update the engine in Settings. A download can still fail
   when a platform blocks the request or the network drops.
+- Files saved to a custom folder may not be indexed by Gallery; use Files to
+  find them. The default `Movies/OwnClip` is indexed by both.
 - Use it for videos you own or otherwise have the right to save, and respect
   each platform's terms.
 

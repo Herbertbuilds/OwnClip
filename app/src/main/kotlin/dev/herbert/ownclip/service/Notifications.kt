@@ -96,6 +96,7 @@ object Notifications {
     fun postDone(
         context: Context,
         job: DownloadJob,
+        savedTo: String,
         openAppIntent: PendingIntent,
         openVideoIntent: PendingIntent?,
     ) {
@@ -103,7 +104,7 @@ object Notifications {
         val builder = NotificationCompat.Builder(context, CHANNEL_RESULTS)
             .setSmallIcon(android.R.drawable.stat_sys_download_done)
             .setContentTitle(job.title)
-            .setContentText("Saved to Movies/OwnClip")
+            .setContentText("Saved to $savedTo")
             .setAutoCancel(true)
             .setContentIntent(openAppIntent)
         if (openVideoIntent != null) {

@@ -617,6 +617,7 @@ fun SavedRow(
 fun EmptyState(
     onPaste: () -> Unit,
     pasteEnabled: Boolean,
+    destinationLabel: String,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
@@ -628,7 +629,7 @@ fun EmptyState(
         Spacer(Modifier.height(12.dp))
         Text(
             text = "Share a link from YouTube, TikTok, or Instagram. Pick a quality; " +
-                "the MP4 saves to Movies/OwnClip.",
+                "the MP4 saves to $destinationLabel.",
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -649,7 +650,7 @@ fun EmptyState(
         val steps = listOf(
             "Share the video",
             "Pick a quality",
-            "It lands in Movies/OwnClip",
+            "It lands in $destinationLabel",
         )
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             steps.forEachIndexed { index, step ->

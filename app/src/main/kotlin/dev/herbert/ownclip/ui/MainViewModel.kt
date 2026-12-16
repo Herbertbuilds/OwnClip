@@ -24,6 +24,8 @@ import dev.herbert.ownclip.engine.EngineUpdate
 import dev.herbert.ownclip.engine.FetchCanceledException
 import dev.herbert.ownclip.engine.UserFacingException
 import dev.herbert.ownclip.engine.VideoEngine
+import dev.herbert.ownclip.media.DestinationStore
+import dev.herbert.ownclip.media.DownloadDestination
 import dev.herbert.ownclip.service.DownloadService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -61,11 +63,15 @@ class MainViewModel(
     private val startDownload: (String) -> Unit,
     private val cancelDownload: (String) -> Unit,
     private val freeBytes: () -> Long,
+    private val destinations: DestinationStore,
     private val now: () -> Long = System::currentTimeMillis,
 ) : ViewModel() {
 
     val jobs: StateFlow<List<DownloadJob>> = store.jobs
     val engineInit: StateFlow<EngineInitState> = engine.initState
+
+    private val _destination = MutableStateFlow(destinations.current())
+    val destination: StateFlow<DownloadDestination> = _destination
 
     private val _engineVersion = MutableStateFlow("")
     val engineVersion: StateFlow<String> = _engineVersion
@@ -193,6 +199,12 @@ class MainViewModel(
         cancelDownload(id)
     }
 
+    fun selectDestination(treeUri: String): Boolean {
+        val selected = destinations.select(treeUri)
+        if (selected) _destination.value = destinations.current()
+        return selected
+    }
+
     fun updateEngine() {
         if (updateJob?.isActive == true) return
         if (store.activeCount() > 0) {
@@ -299,6 +311,7 @@ class MainViewModel(
                     startDownload = { id -> DownloadService.start(app, id) },
                     cancelDownload = { id -> DownloadService.cancel(app, id) },
                     freeBytes = { Storage.freeBytes(app) },
+                    destinations = graph.locations,
                 )
             }
         }
