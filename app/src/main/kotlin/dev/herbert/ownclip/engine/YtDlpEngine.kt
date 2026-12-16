@@ -38,6 +38,9 @@ class YtDlpEngine(context: Context) : VideoEngine {
     @Volatile
     private var initialized = false
 
+    @Volatile
+    private var cachedVersion: String = "Bundled"
+
     override suspend fun initialize() {
         initMutex.withLock {
             if (initialized) return
@@ -45,6 +48,7 @@ class YtDlpEngine(context: Context) : VideoEngine {
                 try {
                     FFmpeg.getInstance().init(app)
                     YoutubeDL.getInstance().init(app)
+                    cachedVersion = readVersion()
                     initialized = true
                     _initState.value = EngineInitState.Ready
                 } catch (e: Throwable) {
@@ -204,9 +208,10 @@ class YtDlpEngine(context: Context) : VideoEngine {
         try {
             val status = YoutubeDL.getInstance()
                 .updateYoutubeDL(app, YoutubeDL.UpdateChannel.STABLE)
+            cachedVersion = readVersion()
             EngineUpdate(
                 updated = status == YoutubeDL.UpdateStatus.DONE,
-                version = engineVersion(),
+                version = cachedVersion,
             )
         } catch (e: YoutubeDLException) {
             val mapped = ErrorMapper.map(e.message)
@@ -214,7 +219,9 @@ class YtDlpEngine(context: Context) : VideoEngine {
         }
     }
 
-    override fun engineVersion(): String {
+    override fun engineVersion(): String = cachedVersion
+
+    private fun readVersion(): String {
         return try {
             YoutubeDL.getInstance().versionName(app)?.takeIf { it.isNotBlank() }
                 ?: YoutubeDL.getInstance().version(app)?.takeIf { it.isNotBlank() }
