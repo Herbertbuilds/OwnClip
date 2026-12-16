@@ -12,3 +12,6 @@ docs/superpowers/
 
 # Local visual design notes
 DESIGN.md
+
+# Kotlin compiler session artifacts
+.kotlin/
