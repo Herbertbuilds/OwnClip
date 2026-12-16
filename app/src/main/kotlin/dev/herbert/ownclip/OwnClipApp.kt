@@ -7,6 +7,7 @@ import dev.herbert.ownclip.data.isActive
 import dev.herbert.ownclip.engine.VideoEngine
 import dev.herbert.ownclip.engine.YtDlpEngine
 import dev.herbert.ownclip.media.MediaStoreSaver
+import dev.herbert.ownclip.service.Notifications
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -18,6 +19,7 @@ class OwnClipApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        Notifications.createChannels(this)
         graph = AppGraph(this)
         graph.start()
     }
