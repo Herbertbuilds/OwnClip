@@ -154,7 +154,8 @@ fun SettingsSheet(
                 is EngineUpdateState.Updating -> {
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        text = "Updating engine…",
+                        text = updateState.percent?.let { "Updating engine… $it%" }
+                            ?: "Updating engine…",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

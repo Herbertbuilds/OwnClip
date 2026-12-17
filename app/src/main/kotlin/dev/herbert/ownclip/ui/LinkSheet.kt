@@ -280,7 +280,7 @@ private fun ErrorContent(
     }
     when (updateState) {
         is EngineUpdateState.Updating -> Text(
-            text = "Updating engine…",
+            text = updateState.percent?.let { "Updating engine… $it%" } ?: "Updating engine…",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

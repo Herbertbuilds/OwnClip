@@ -81,7 +81,7 @@ class MainViewModelTest {
             canceled += processId
         }
 
-        override suspend fun updateEngine(): EngineUpdate {
+        override suspend fun updateEngine(onProgress: (Int?) -> Unit): EngineUpdate {
             updateCalls++
             updateThrows?.let { throw it }
             return updateResult
@@ -412,7 +412,7 @@ class MainViewModelTest {
         val vm = viewModel()
         engine.updateResult = EngineUpdate(updated = true, version = "2026.12.20")
         vm.updateEngine()
-        assertEquals(EngineUpdateState.Updating, vm.updateState.value)
+        assertEquals(EngineUpdateState.Updating(), vm.updateState.value)
         advanceUntilIdle()
 
         val state = vm.updateState.value as EngineUpdateState.Result

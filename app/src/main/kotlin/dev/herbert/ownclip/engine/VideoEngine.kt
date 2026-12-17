@@ -33,7 +33,7 @@ interface VideoEngine {
 
     fun cancel(processId: String)
 
-    suspend fun updateEngine(): EngineUpdate
+    suspend fun updateEngine(onProgress: (Int?) -> Unit = {}): EngineUpdate
 
     fun engineVersion(): String
 

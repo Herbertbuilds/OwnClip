@@ -18,7 +18,9 @@ analytics, or server.
   notice when the app was closed mid-download. Clear history in Settings
   removes those entries without deleting the videos.
 - Settings with the current yt-dlp version and an Update engine button. The
-  bundled engine is yt-dlp + ffmpeg from `youtubedl-android`.
+  bundled engine is yt-dlp 2026.12.12 plus the Python runtime and ffmpeg from
+  `youtubedl-android`. Updating downloads the latest yt-dlp release from GitHub
+  with progress, retries, and resume on slow or dropped connections.
 - Choose where files go: the default is `Movies/OwnClip`, and Change folder in
   Settings picks any folder through Android's folder picker.
 
@@ -92,9 +94,10 @@ GitHub. Job history stays in the app's private storage on the device.
 ## Third-party code
 
 - [youtubedl-android](https://github.com/yausername/youtubedl-android) (GPL-3.0)
-  bundles [yt-dlp](https://github.com/yt-dlp/yt-dlp) (Unlicense) and
-  [FFmpeg](https://ffmpeg.org/) (GPL-3.0 as built for this app). The APK ships
-  their binaries unchanged.
+  provides the Python runtime and bundles
+  [FFmpeg](https://ffmpeg.org/) (GPL-3.0 as built for this app).
+  [yt-dlp](https://github.com/yt-dlp/yt-dlp) (Unlicense) is bundled at version
+  2026.12.12. The APK ships these binaries unchanged.
 - Bricolage Grotesque and Instrument Sans are used under the SIL Open Font
   License; licence files are in `docs/licenses`.
 

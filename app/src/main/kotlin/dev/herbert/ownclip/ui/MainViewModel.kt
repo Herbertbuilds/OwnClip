@@ -53,7 +53,7 @@ sealed interface QueueResult {
 
 sealed interface EngineUpdateState {
     data object Idle : EngineUpdateState
-    data object Updating : EngineUpdateState
+    data class Updating(val percent: Int? = null) : EngineUpdateState
     data class Result(val message: String, val isError: Boolean) : EngineUpdateState
 }
 
@@ -218,10 +218,12 @@ class MainViewModel(
             )
             return
         }
-        _updateState.value = EngineUpdateState.Updating
+        _updateState.value = EngineUpdateState.Updating()
         updateJob = viewModelScope.launch {
             try {
-                val result: EngineUpdate = engine.updateEngine()
+                val result: EngineUpdate = engine.updateEngine { percent ->
+                    _updateState.value = EngineUpdateState.Updating(percent)
+                }
                 _engineVersion.value = result.version
                 _updateState.value = EngineUpdateState.Result(
                     message = if (result.updated) {
