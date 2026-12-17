@@ -30,7 +30,7 @@ job.
 
 ## Requirements
 
-- Android 10 (API 29) or newer, arm64 device.
+- Android 10 (API 29) or newer, on an arm64 or armeabi-v7a device.
 - About 2.2x the estimated file size free before a download starts. If the size
   is unknown, the app asks for 500 MB free.
 - Network access to the platform you share from, and to GitHub if you update
@@ -69,6 +69,20 @@ Then share a video link to OwnClip, or open the app and paste one.
 - Use it for videos you own or otherwise have the right to save, and respect
   each platform's terms.
 
+## Disclaimer
+
+OwnClip is unofficial and is not affiliated with, endorsed by, or sponsored by
+YouTube, TikTok, Instagram, or Meta. Platform names are used only to describe
+what the app can open.
+
+Downloading a video does not give you rights to it. Use OwnClip only for videos
+you own or otherwise have the right to save, and follow each platform's terms of
+service and the copyright law that applies to you. You are responsible for how
+you use the app.
+
+The software is provided "as is", without warranty of any kind, as set out in
+the GNU General Public License.
+
 ## Privacy
 
 No telemetry and no OwnClip server. The app talks only to the URL you share
@@ -77,8 +91,22 @@ GitHub. Job history stays in the app's private storage on the device.
 
 ## Third-party code
 
-- [youtubedl-android](https://github.com/yausername/youtubedl-android) bundles
-  [yt-dlp](https://github.com/yt-dlp/yt-dlp) and
-  [FFmpeg](https://ffmpeg.org/) under their respective licences.
+- [youtubedl-android](https://github.com/yausername/youtubedl-android) (GPL-3.0)
+  bundles [yt-dlp](https://github.com/yt-dlp/yt-dlp) (Unlicense) and
+  [FFmpeg](https://ffmpeg.org/) (GPL-3.0 as built for this app). The APK ships
+  their binaries unchanged.
 - Bricolage Grotesque and Instrument Sans are used under the SIL Open Font
   License; licence files are in `docs/licenses`.
+
+## Licence
+
+OwnClip is free software: you can redistribute it and/or modify it under the
+terms of the GNU General Public License as published by the Free Software
+Foundation, version 3 of the License.
+
+OwnClip is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+PARTICULAR PURPOSE. See the [LICENSE](LICENSE) file for the full text.
+
+The source for every release is in this repository. Because the app bundles
+GPL-3.0 libraries, the combined work is distributed under the same licence.
