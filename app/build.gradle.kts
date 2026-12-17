@@ -16,6 +16,9 @@ val keystoreProperties = Properties().apply {
 }
 val hasReleaseKeystore = keystorePropertiesFile.exists()
 
+// Default output is 64-bit; pass -Pownclip.abi=armeabi-v7a for 32-bit devices.
+val targetAbi = (findProperty("ownclip.abi") as String?) ?: "arm64-v8a"
+
 android {
     namespace = "dev.herbert.ownclip"
     compileSdk {
@@ -33,7 +36,7 @@ android {
         versionName = "1.0"
 
         ndk {
-            abiFilters += "arm64-v8a"
+            abiFilters += targetAbi
         }
     }
 
