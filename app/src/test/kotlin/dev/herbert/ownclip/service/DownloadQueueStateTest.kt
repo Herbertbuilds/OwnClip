@@ -140,6 +140,37 @@ class DownloadQueueStateTest {
     }
 
     @Test
+    fun nonCancelErrorWhileCancelRequestedEndsCanceled() {
+        val (store, state) = setUpStore()
+        store.add(job("e"))
+        state.enqueue("e")
+        state.poll()
+        state.claim("e")
+        assertEquals(CancelOutcome.ACTIVE_CANCEL_REQUESTED, state.cancel("e"))
+        val failed = failUnlessCanceled(state, store, "e") {
+            it.copy(status = JobStatus.FAILED, errorTitle = "Network error")
+        }
+        assertFalse(failed)
+        assertEquals(JobStatus.CANCELED, store.get("e")?.status)
+        assertNull(store.get("e")?.errorTitle)
+    }
+
+    @Test
+    fun nonCancelErrorWithoutCancelRequestEndsFailed() {
+        val (store, state) = setUpStore()
+        store.add(job("e"))
+        state.enqueue("e")
+        state.poll()
+        state.claim("e")
+        val failed = failUnlessCanceled(state, store, "e") {
+            it.copy(status = JobStatus.FAILED, errorTitle = "Network error")
+        }
+        assertTrue(failed)
+        assertEquals(JobStatus.FAILED, store.get("e")?.status)
+        assertEquals("Network error", store.get("e")?.errorTitle)
+    }
+
+    @Test
     fun cancelRequestDoesNotExpireWhileJobActive() {
         val store = JobStore(File(temp.root, "jobs.json"))
         store.load()

@@ -16,6 +16,7 @@ import dev.herbert.ownclip.core.ErrorMapper
 import dev.herbert.ownclip.engine.UserFacingException
 import dev.herbert.ownclip.data.DownloadJob
 import dev.herbert.ownclip.data.JobStatus
+import dev.herbert.ownclip.data.JobStore
 import dev.herbert.ownclip.data.isActive
 import dev.herbert.ownclip.engine.DownloadCanceledException
 import kotlinx.coroutines.CancellationException
@@ -213,7 +214,7 @@ class DownloadService : Service() {
             Notifications.cancelProgress(this)
         } catch (e: Throwable) {
             val mapped = if (e is UserFacingException) e.mapped else ErrorMapper.map(e.message)
-            store.update(id) {
+            val failed = failUnlessCanceled(queueState, store, id) {
                 it.copy(
                     status = JobStatus.FAILED,
                     stage = null,
@@ -225,9 +226,11 @@ class DownloadService : Service() {
                 )
             }
             Notifications.cancelProgress(this)
-            val failed = store.get(id)
-            if (failed != null) {
-                Notifications.postFailed(this, failed, openAppPendingIntent())
+            if (failed) {
+                val failedJob = store.get(id)
+                if (failedJob != null) {
+                    Notifications.postFailed(this, failedJob, openAppPendingIntent())
+                }
             }
         } finally {
             DownloadFiles.deleteRecursively(jobDir)
@@ -317,4 +320,22 @@ internal suspend fun <T> commitSavedOrCancel(
     deleteSaved(saved)
     queueState.markCanceled(id)
     return false
+}
+
+/**
+ * Writes the failure state unless a cancel request is already pending, in
+ * which case the job ends CANCELED instead of FAILED.
+ */
+internal fun failUnlessCanceled(
+    queueState: DownloadQueueState,
+    store: JobStore,
+    id: String,
+    transform: (DownloadJob) -> DownloadJob,
+): Boolean {
+    if (queueState.isCancelRequested(id)) {
+        queueState.markCanceled(id)
+        return false
+    }
+    store.update(id, transform)
+    return true
 }
