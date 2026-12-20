@@ -135,7 +135,7 @@ class MainViewModelTest {
         store = store,
         startDownload = { started += it },
         cancelDownload = { canceled += it },
-        freeBytes = { free },
+        freeBytes = { _ -> free },
         destinations = destinations,
         now = { 1_000L },
     )
@@ -431,6 +431,51 @@ class MainViewModelTest {
         assertEquals(listOf(failed), vm.jobs.value)
         assertTrue(started.isEmpty())
         advanceUntilIdle()
+    }
+
+    @Test
+    fun retryJobRefusesWhenSpaceIsTight() = runTest(dispatcher) {
+        val vm = viewModel()
+        val failed = sampleJob("failed", JobStatus.FAILED).copy(estimatedBytes = 1_000_000_000L)
+        store.add(failed)
+        free = 1_100_000_000L
+        val result = vm.retryJob("failed")
+        assertEquals(QueueResult.NotEnoughSpace(2_300_000_000L, 1_100_000_000L), result)
+        assertEquals(listOf(failed), vm.jobs.value)
+        assertTrue(started.isEmpty())
+    }
+
+    @Test
+    fun retryJobStartsWhenSpaceFits() = runTest(dispatcher) {
+        val vm = viewModel()
+        val failed = sampleJob("failed", JobStatus.FAILED).copy(estimatedBytes = 1_000_000_000L)
+        store.add(failed)
+        free = 5_000_000_000L
+        val result = vm.retryJob("failed")
+        assertEquals(QueueResult.Started, result)
+        val job = vm.jobs.value.single()
+        assertEquals(JobStatus.QUEUED, job.status)
+        assertEquals(listOf(job.id), started)
+    }
+
+    @Test
+    fun queueDownloadChecksSpaceOnCurrentDestination() = runTest(dispatcher) {
+        var seen: DownloadDestination? = null
+        val vm = MainViewModel(
+            engine = engine,
+            store = store,
+            startDownload = { started += it },
+            cancelDownload = { canceled += it },
+            freeBytes = { d -> seen = d; free },
+            destinations = destinations,
+            now = { 1_000L },
+        )
+        vm.onTextReceived("https://youtu.be/abc")
+        advanceUntilIdle()
+        vm.selectDestination("content://tree/custom")
+        vm.queueDownload()
+        assertEquals(destinations.current(), seen)
+        assertEquals("My clips", seen?.label)
     }
 
     @Test

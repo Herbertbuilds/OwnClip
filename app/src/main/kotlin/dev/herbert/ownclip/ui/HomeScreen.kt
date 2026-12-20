@@ -130,7 +130,18 @@ fun OwnClipRoot(
                 onPaste = ::pasteFromClipboard,
                 onRetryInit = viewModel::retryInit,
                 onCancelJob = viewModel::cancelJob,
-                onRetryJob = viewModel::retryJob,
+                onRetryJob = { id ->
+                    when (val result = viewModel.retryJob(id)) {
+                        is QueueResult.NotEnoughSpace -> {
+                            val message = JobCopy.freeSpaceText(
+                                result.requiredBytes,
+                                result.availableBytes,
+                            )
+                            scope.launch { snackbarHostState.showSnackbar(message) }
+                        }
+                        else -> Unit
+                    }
+                },
                 onUpdateEngineFromSlip = {
                     showSettings = true
                     viewModel.updateEngine()

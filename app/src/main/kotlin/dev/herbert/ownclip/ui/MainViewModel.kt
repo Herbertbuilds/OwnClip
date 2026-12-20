@@ -62,7 +62,7 @@ class MainViewModel(
     private val store: JobStore,
     private val startDownload: (String) -> Unit,
     private val cancelDownload: (String) -> Unit,
-    private val freeBytes: () -> Long,
+    private val freeBytes: (DownloadDestination) -> Long,
     private val destinations: DestinationStore,
     private val now: () -> Long = System::currentTimeMillis,
 ) : ViewModel() {
@@ -154,12 +154,8 @@ class MainViewModel(
         val loaded = current.phase as? PreviewPhase.Loaded ?: return null
         val selected = loaded.selected
 
-        val available = freeBytes()
-        val required = if (selected.estimatedBytes != null) {
-            (selected.estimatedBytes * 22L + 9L) / 10L + 100_000_000L
-        } else {
-            500_000_000L
-        }
+        val available = freeBytes(_destination.value)
+        val required = requiredBytes(selected.estimatedBytes)
         if (available < required) {
             return QueueResult.NotEnoughSpace(required, available)
         }
@@ -184,13 +180,18 @@ class MainViewModel(
         return QueueResult.Started
     }
 
-    fun retryJob(id: String) {
+    fun retryJob(id: String): QueueResult? {
         if (engineUpdateBlocked()) {
             showEngineUpdateBusy()
-            return
+            return null
         }
-        val job = store.get(id) ?: return
-        if (job.status != JobStatus.FAILED && job.status != JobStatus.INTERRUPTED) return
+        val job = store.get(id) ?: return null
+        if (job.status != JobStatus.FAILED && job.status != JobStatus.INTERRUPTED) return null
+        val available = freeBytes(_destination.value)
+        val required = requiredBytes(job.estimatedBytes)
+        if (available < required) {
+            return QueueResult.NotEnoughSpace(required, available)
+        }
         val replacement = job.copy(
             id = UUID.randomUUID().toString(),
             status = JobStatus.QUEUED,
@@ -207,7 +208,15 @@ class MainViewModel(
         )
         store.updateAll { list -> list.map { if (it.id == id) replacement else it } }
         startDownload(replacement.id)
+        return QueueResult.Started
     }
+
+    private fun requiredBytes(estimatedBytes: Long?): Long =
+        if (estimatedBytes != null) {
+            (estimatedBytes * 22L + 9L) / 10L + 100_000_000L
+        } else {
+            500_000_000L
+        }
 
     fun removeJob(id: String) {
         store.remove(id)
@@ -334,7 +343,7 @@ class MainViewModel(
                     store = graph.jobStore,
                     startDownload = { id -> DownloadService.start(app, id) },
                     cancelDownload = { id -> DownloadService.cancel(app, id) },
-                    freeBytes = { Storage.freeBytes(app) },
+                    freeBytes = { destination -> Storage.freeBytes(app, destination) },
                     destinations = graph.locations,
                 )
             }
