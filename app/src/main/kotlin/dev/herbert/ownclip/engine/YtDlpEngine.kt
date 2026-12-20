@@ -25,7 +25,6 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileInputStream
 import java.io.IOException
-import java.io.RandomAccessFile
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -236,15 +235,25 @@ class YtDlpEngine(context: Context) : VideoEngine {
         ensureReady()
         try {
             val current = installedVersion()
-            val latestTag = runCatching { fetchLatestTagWithRetry() }.getOrNull()
-            if (latestTag != null && current != null && !EngineVersion.isNewerVersion(latestTag, current)) {
+            val latestTag = fetchLatestTagWithRetry()
+                ?: throw IOException("couldn't find the latest yt-dlp release")
+            if (current != null && !EngineVersion.isNewerVersion(latestTag, current)) {
                 return@withContext EngineUpdate(updated = false, version = readVersion())
             }
-            val downloaded = downloadEngine(onProgress)
+            val sumsUrl = EngineUpdate.releaseAsset(latestTag, EngineUpdate.SUMS_NAME).url
+            val sumsText = fetchTextWithRetry(sumsUrl)
+            val expectedSha = EngineUpdate.sha256For(sumsText, EngineUpdate.ASSET_NAME)
+                ?: throw IOException("the release didn't include a yt-dlp checksum")
+            val updateDir = File(File(app.cacheDir, "engine-update"), latestTag)
+            val temp = File(updateDir, "yt-dlp.part")
+            val meta = File(updateDir, "yt-dlp.meta")
+            val asset = EngineUpdate.releaseAsset(latestTag, EngineUpdate.ASSET_NAME)
+            val downloaded = downloadEngine(temp, meta, asset, expectedSha, onProgress)
             val version = readEngineVersion(downloaded)
                 ?: throw IOException("the downloaded file was not a yt-dlp release")
             if (current != null && !EngineVersion.isNewerVersion(version, current)) {
                 downloaded.delete()
+                meta.delete()
                 return@withContext EngineUpdate(updated = false, version = readVersion())
             }
             installEngine(downloaded)
@@ -325,65 +334,47 @@ class YtDlpEngine(context: Context) : VideoEngine {
         return null
     }
 
-    /**
-     * Downloads the latest yt-dlp zipapp, resuming across dropped connections. The
-     * bundled library updater uses a 10 s read timeout and fails on slow networks.
-     */
-    private fun downloadEngine(onProgress: (Int?) -> Unit): File {
-        val tmp = File(app.cacheDir, "yt-dlp-update.tmp")
+    private fun fetchTextWithRetry(url: String): String {
+        var lastError: Throwable? = null
+        repeat(3) { attempt ->
+            try {
+                return fetchText(url)
+            } catch (e: Throwable) {
+                lastError = e
+            }
+            if (attempt < 2) Thread.sleep(1000L * (attempt + 1))
+        }
+        val err = lastError
+        throw (err as? IOException ?: IOException(err?.message ?: "network error", err))
+    }
+
+    private fun fetchText(url: String): String {
+        val fetcher = HttpReleaseFetcher(USER_AGENT, CONNECT_TIMEOUT_MS, READ_TIMEOUT_MS)
+        return kotlinx.coroutines.runBlocking {
+            val response = fetcher.get(url, 0L, null)
+            response.body.use { body ->
+                if (response.code != HttpURLConnection.HTTP_OK) throw IOException("HTTP ${response.code}")
+                body.bufferedReader().readText()
+            }
+        }
+    }
+
+    private fun downloadEngine(
+        temp: File,
+        meta: File,
+        asset: ReleaseAsset,
+        expectedSha256: String,
+        onProgress: (Int?) -> Unit,
+    ): File {
+        temp.parentFile?.mkdirs()
+        val downloader = EngineUpdateDownloader(temp, meta, asset, expectedSha256)
+        val fetcher = HttpReleaseFetcher(USER_AGENT, CONNECT_TIMEOUT_MS, READ_TIMEOUT_MS)
         var lastError: Throwable? = null
         repeat(MAX_DOWNLOAD_ATTEMPTS) { attempt ->
-            if (attempt > 0) {
-                Thread.sleep(1500L * attempt)
-            }
+            if (attempt > 0) Thread.sleep(1500L * attempt)
             try {
-                val existing = if (tmp.exists()) tmp.length() else 0L
-                val conn = openDownloadConnection(existing)
-                try {
-                    val code = conn.responseCode
-                    if (code == 416) {
-                        if (readEngineVersion(tmp) != null) return tmp
-                        tmp.delete()
-                        throw IOException("server rejected resume request")
-                    }
-                    if (code != HttpURLConnection.HTTP_OK && code != 206) {
-                        throw IOException("HTTP $code")
-                    }
-                    val append = code == 206 && existing > 0
-                    val start = if (append) existing else 0L
-                    val contentLength = conn.contentLengthLong
-                    val expectedTotal = if (contentLength > 0) start + contentLength else -1L
-                    RandomAccessFile(tmp, "rw").use { raf ->
-                        raf.setLength(start)
-                        raf.seek(start)
-                        conn.inputStream.use { input ->
-                            val buffer = ByteArray(64 * 1024)
-                            var total = start
-                            var lastPercent = -1
-                            var sentUnknown = false
-                            while (true) {
-                                val read = input.read(buffer)
-                                if (read < 0) break
-                                raf.write(buffer, 0, read)
-                                total += read
-                                if (expectedTotal > 0) {
-                                    val pct = ((total * 100) / expectedTotal).toInt().coerceIn(0, 100)
-                                    if (pct != lastPercent) {
-                                        lastPercent = pct
-                                        onProgress(pct)
-                                    }
-                                } else if (!sentUnknown) {
-                                    sentUnknown = true
-                                    onProgress(null)
-                                }
-                            }
-                        }
-                    }
-                    if (readEngineVersion(tmp) != null) return tmp
-                    tmp.delete()
-                    throw IOException("downloaded file was not a valid yt-dlp package")
-                } finally {
-                    conn.disconnect()
+                return kotlinx.coroutines.runBlocking {
+                    downloader.download(fetcher, onProgress)
                 }
             } catch (e: IOException) {
                 lastError = e
@@ -396,34 +387,60 @@ class YtDlpEngine(context: Context) : VideoEngine {
         throw IOException(lastError?.message ?: "network error", lastError)
     }
 
-    private fun openDownloadConnection(existing: Long): HttpURLConnection {
-        var url = URL(DOWNLOAD_URL)
-        repeat(8) {
-            val conn = (url.openConnection() as HttpURLConnection).apply {
-                instanceFollowRedirects = false
-                connectTimeout = CONNECT_TIMEOUT_MS
-                readTimeout = READ_TIMEOUT_MS
-                requestMethod = "GET"
-                setRequestProperty("User-Agent", USER_AGENT)
-                setRequestProperty("Accept", "*/*")
-                if (existing > 0) setRequestProperty("Range", "bytes=$existing-")
-            }
-            val code = try {
-                conn.responseCode
-            } catch (e: IOException) {
-                conn.disconnect()
-                throw e
-            }
-            if (code in 300..399) {
-                val location = conn.getHeaderField("Location")
-                conn.disconnect()
-                if (location.isNullOrBlank()) throw IOException("HTTP $code without redirect target")
-                url = URL(url, location)
+    private class HttpReleaseFetcher(
+        private val userAgent: String,
+        private val connectTimeoutMs: Int,
+        private val readTimeoutMs: Int,
+    ) : ReleaseFetcher {
+        override suspend fun get(url: String, start: Long, ifRange: String?): ReleaseResponse {
+            var current = URL(url)
+            var conn: HttpURLConnection? = null
+            repeat(8) {
+                val next = (current.openConnection() as HttpURLConnection).apply {
+                    instanceFollowRedirects = false
+                    connectTimeout = connectTimeoutMs
+                    readTimeout = readTimeoutMs
+                    requestMethod = "GET"
+                    setRequestProperty("User-Agent", userAgent)
+                    setRequestProperty("Accept", "*/*")
+                    if (start > 0) setRequestProperty("Range", "bytes=$start-")
+                    if (!ifRange.isNullOrBlank()) setRequestProperty("If-Range", ifRange)
+                }
+                val code = try {
+                    next.responseCode
+                } catch (e: IOException) {
+                    next.disconnect()
+                    throw e
+                }
+                if (code in 300..399) {
+                    val location = next.getHeaderField("Location")
+                    next.disconnect()
+                    if (location.isNullOrBlank()) throw IOException("HTTP $code without redirect target")
+                    current = URL(current, location)
+                    return@repeat
+                }
+                conn = next
                 return@repeat
             }
-            return conn
+            val open = conn ?: throw IOException("too many redirects")
+            val code = open.responseCode
+            val body = if (code >= 400) open.errorStream ?: open.inputStream else open.inputStream
+            val response = ReleaseResponse(
+                code = code,
+                contentLength = open.getHeaderField("Content-Length")?.toLongOrNull(),
+                contentRange = open.getHeaderField("Content-Range"),
+                etag = open.getHeaderField("ETag"),
+                body = object : java.io.InputStream() {
+                    override fun read(): Int = body.read()
+                    override fun read(b: ByteArray, off: Int, len: Int): Int = body.read(b, off, len)
+                    override fun close() {
+                        runCatching { body.close() }
+                        open.disconnect()
+                    }
+                },
+            )
+            return response
         }
-        throw IOException("too many redirects")
     }
 
     private fun installEngine(downloaded: File) {
@@ -445,19 +462,17 @@ class YtDlpEngine(context: Context) : VideoEngine {
         downloaded.delete()
     }
 
-    /** Reads the yt-dlp version from a zipapp; tolerates the shebang prefix. */
+    /** Reads the yt-dlp version from a validated zipapp; tolerates the shebang prefix. */
     private fun readEngineVersion(file: File): String? {
-        if (!file.exists() || file.length() < 100_000) return null
+        if (!file.exists()) return null
         return try {
-            FileInputStream(file).use { EngineVersion.readFromZipapp(it) }
+            FileInputStream(file).use { EngineVersion.inspect(it)?.version }
         } catch (_: Throwable) {
             null
         }
     }
 
     companion object {
-        private const val DOWNLOAD_URL =
-            "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp"
         private const val LATEST_RELEASE_URL =
             "https://github.com/yt-dlp/yt-dlp/releases/latest"
         private const val USER_AGENT = "OwnClip/1.1 (Android)"

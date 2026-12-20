@@ -70,6 +70,14 @@ class EngineVersionTest {
             zip.putNextEntry(ZipEntry("yt_dlp/version.py"))
             zip.write("__version__ = '$version'\n".toByteArray())
             zip.closeEntry()
+            zip.putNextEntry(ZipEntry("yt_dlp/YoutubeDL.py"))
+            zip.write("# yt-dlp\n".toByteArray())
+            zip.closeEntry()
+            for (i in 0 until 100) {
+                zip.putNextEntry(ZipEntry("yt_dlp/mod_$i.py"))
+                zip.write("\n".toByteArray())
+                zip.closeEntry()
+            }
         }
         return "#!/usr/bin/env python3\n".toByteArray() + out.toByteArray()
     }

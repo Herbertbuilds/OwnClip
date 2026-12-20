@@ -20,7 +20,23 @@ class FetchCanceledException : Exception()
 
 class DownloadCanceledException : Exception()
 
-data class EngineUpdate(val updated: Boolean, val version: String)
+data class EngineUpdate(val updated: Boolean, val version: String) {
+    companion object {
+        internal const val ASSET_NAME = "yt-dlp"
+        internal const val SUMS_NAME = "SHA2-256SUMS"
+
+        internal fun releaseAsset(tag: String, name: String): ReleaseAsset =
+            EngineUpdateHelpers.releaseAsset(tag, name)
+
+        internal fun sha256For(sumsText: String, asset: String): String? =
+            EngineUpdateHelpers.sha256For(sumsText, asset)
+
+        internal fun sha256(file: File): String = EngineUpdateHelpers.sha256(file)
+
+        internal fun parseContentRange(header: String?): Pair<Long, Long?>? =
+            EngineUpdateHelpers.parseContentRange(header)
+    }
+}
 
 interface VideoEngine {
     val initState: StateFlow<EngineInitState>

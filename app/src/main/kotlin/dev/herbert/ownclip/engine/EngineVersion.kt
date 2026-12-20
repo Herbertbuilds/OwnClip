@@ -4,19 +4,22 @@ import java.io.BufferedInputStream
 import java.io.InputStream
 import java.util.zip.ZipInputStream
 
+/** Summary of a validated yt-dlp zipapp. */
+internal data class ZipappInfo(val version: String, val entryCount: Int)
+
 /** Pure helpers for reading and comparing yt-dlp release zipapps. */
 internal object EngineVersion {
 
     private const val PREFIX_SCAN_BYTES = 512
+    private const val MIN_ENTRIES = 100
     private val VERSION_REGEX = Regex("""__version__\s*=\s*['"]([^'"]+)['"]""")
     private val TAG_IN_LOCATION = Regex("""/releases/tag/([^/?#]+)""")
 
     /**
-     * Reads `yt_dlp/version.py` from a yt-dlp zipapp. The release file starts
-     * with a `#!/usr/bin/env python3` line before the zip header, so the zip
-     * offset is located by scanning the prefix rather than assuming byte 0.
+     * Opens a zipapp, reads its version and counts entries. A real yt-dlp
+     * zipapp has `__main__.py`, `yt_dlp/YoutubeDL.py` and 100+ entries.
      */
-    fun readFromZipapp(input: InputStream): String? {
+    fun inspect(input: InputStream): ZipappInfo? {
         return try {
             val buffered = BufferedInputStream(input)
             buffered.mark(PREFIX_SCAN_BYTES)
@@ -49,20 +52,35 @@ internal object EngineVersion {
                 }
             }
             ZipInputStream(buffered).use { zip ->
+                var version: String? = null
+                var count = 0
+                var hasMain = false
+                var hasYoutubeDl = false
                 var entry = zip.nextEntry
                 while (entry != null) {
-                    if (entry.name == "yt_dlp/version.py") {
-                        val text = zip.readBytes().toString(Charsets.UTF_8)
-                        return@use VERSION_REGEX.find(text)?.groupValues?.get(1)
+                    count++
+                    when (entry.name) {
+                        "__main__.py" -> hasMain = true
+                        "yt_dlp/YoutubeDL.py" -> hasYoutubeDl = true
+                        "yt_dlp/version.py" -> {
+                            val text = zip.readBytes().toString(Charsets.UTF_8)
+                            version = VERSION_REGEX.find(text)?.groupValues?.get(1)
+                        }
                     }
                     entry = zip.nextEntry
                 }
-                null
+                if (version == null || count < MIN_ENTRIES || !hasMain || !hasYoutubeDl) {
+                    null
+                } else {
+                    ZipappInfo(version, count)
+                }
             }
         } catch (_: Throwable) {
             null
         }
     }
+
+    fun readFromZipapp(input: InputStream): String? = inspect(input)?.version
 
     fun isNewerVersion(candidate: String, current: String): Boolean {
         val a = versionNumbers(candidate)
