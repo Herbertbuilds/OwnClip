@@ -128,13 +128,18 @@ class JobStore(private val file: File) {
                 else -> job
             }
         }
-        val done = list.filter { it.status == JobStatus.DONE }
-        if (done.size > MAX_DONE) {
-            val keepIds = done.sortedByDescending { it.createdAt }
-                .take(MAX_DONE)
+        val history = list.filter {
+            it.status == JobStatus.DONE || it.status == JobStatus.CANCELED
+        }
+        if (history.size > MAX_HISTORY) {
+            val keepIds = history.sortedByDescending { it.createdAt }
+                .take(MAX_HISTORY)
                 .map { it.id }
                 .toSet()
-            list = list.filter { it.status != JobStatus.DONE || it.id in keepIds }
+            list = list.filter {
+                (it.status != JobStatus.DONE && it.status != JobStatus.CANCELED) ||
+                    it.id in keepIds
+            }
         }
         return list
     }
@@ -231,7 +236,7 @@ class JobStore(private val file: File) {
         if (!has(key) || isNull(key)) null else optLong(key)
 
     companion object {
-        private const val MAX_DONE = 200
+        private const val MAX_HISTORY = 200
     }
 }
 

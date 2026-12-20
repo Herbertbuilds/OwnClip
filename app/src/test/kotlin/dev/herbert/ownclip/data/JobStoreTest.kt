@@ -124,6 +124,34 @@ class JobStoreTest {
     }
 
     @Test
+    fun doneAndCanceledHistoryShareCapOf200KeepingNewest() {
+        val file = File(temp.root, "jobs.json")
+        val store = JobStore(file)
+        store.load()
+        val done = (1..150).map { job("d$it", JobStatus.DONE, createdAt = it.toLong()) }
+        val canceled = (1..100).map {
+            job("c$it", JobStatus.CANCELED, createdAt = (1_000 + it).toLong())
+        }
+        store.updateAll { done + canceled + job("f", JobStatus.FAILED, createdAt = 1L) }
+
+        val reloaded = JobStore(file)
+        reloaded.load()
+        val jobs = reloaded.jobs.value
+        assertEquals(201, jobs.size)
+        assertEquals(
+            200,
+            jobs.count { it.status == JobStatus.DONE || it.status == JobStatus.CANCELED },
+        )
+        // Newest 200: all 100 canceled entries plus done d51..d150.
+        assertTrue(jobs.none { it.id == "d1" || it.id == "d50" })
+        assertTrue(jobs.any { it.id == "d51" })
+        assertTrue(jobs.any { it.id == "d150" })
+        assertTrue(jobs.any { it.id == "c1" })
+        assertTrue(jobs.any { it.id == "c100" })
+        assertTrue(jobs.any { it.id == "f" })
+    }
+
+    @Test
     fun updateAndRemovePersist() {
         val file = File(temp.root, "jobs.json")
         val store = JobStore(file)

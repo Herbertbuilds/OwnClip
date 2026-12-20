@@ -238,7 +238,10 @@ middle dots.
 separate metadata labels (`1080p`, `2:14`, `42 MB`, time) in Instrument
 labelSmall. A 48dp overflow icon opens a menu with "Remove from history". Rows
 are separated by a 1dp outline divider. This keeps the archive feeling like a
-list of entries, not a wall of identical cards.
+list of entries, not a wall of identical cards. Cancelled jobs stay in the Saved
+list as a plain `Canceled` row with Remove only, no Retry. The Saved heading
+counts completed rows only, and completed plus cancelled history is capped at
+200 rows keeping the newest.
 
 **Needs-attention slip:** warningContainer fill, 1dp warningMark border, 4dp
 amber spine on the left, 14dp corner radius. Title, reason, then actions:
