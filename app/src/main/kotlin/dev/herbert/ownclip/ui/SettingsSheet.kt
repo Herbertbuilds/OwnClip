@@ -43,6 +43,7 @@ fun SettingsSheet(
     engineVersion: String,
     updateState: EngineUpdateState,
     canUpdate: Boolean,
+    engineFailed: Boolean,
     destination: DownloadDestination,
     hasHistory: Boolean,
     onUpdate: () -> Unit,
@@ -145,7 +146,11 @@ fun SettingsSheet(
             if (!canUpdate) {
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    text = "Wait for the engine to be ready and any download to finish before updating.",
+                    text = if (engineFailed) {
+                        ENGINE_FAILED_UPDATE_MESSAGE
+                    } else {
+                        "Wait for the engine to be ready and any download to finish before updating."
+                    },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

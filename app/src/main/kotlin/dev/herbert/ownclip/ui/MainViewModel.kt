@@ -57,6 +57,9 @@ sealed interface EngineUpdateState {
     data class Result(val message: String, val isError: Boolean) : EngineUpdateState
 }
 
+internal const val ENGINE_FAILED_UPDATE_MESSAGE =
+    "The engine couldn't start. Use Retry on the home screen before updating."
+
 class MainViewModel(
     private val engine: VideoEngine,
     private val store: JobStore,
@@ -238,12 +241,22 @@ class MainViewModel(
 
     fun updateEngine() {
         if (updateJob?.isActive == true) return
-        if (engine.initState.value !is EngineInitState.Ready) {
-            _updateState.value = EngineUpdateState.Result(
-                message = "Wait for the engine to finish starting, then try again.",
-                isError = false,
-            )
-            return
+        when (engine.initState.value) {
+            is EngineInitState.Ready -> Unit
+            is EngineInitState.Failed -> {
+                _updateState.value = EngineUpdateState.Result(
+                    message = ENGINE_FAILED_UPDATE_MESSAGE,
+                    isError = false,
+                )
+                return
+            }
+            is EngineInitState.Loading -> {
+                _updateState.value = EngineUpdateState.Result(
+                    message = "Wait for the engine to finish starting, then try again.",
+                    isError = false,
+                )
+                return
+            }
         }
         if (store.activeCount() > 0) {
             _updateState.value = EngineUpdateState.Result(

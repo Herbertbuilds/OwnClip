@@ -408,6 +408,20 @@ class MainViewModelTest {
     }
 
     @Test
+    fun updateEngineAfterEngineFailurePointsAtRetry() = runTest(dispatcher) {
+        engine.state.value = EngineInitState.Failed(
+            MappedError(title = "Engine failed", detail = "Missing files"),
+        )
+        val vm = viewModel()
+        vm.updateEngine()
+        advanceUntilIdle()
+
+        val state = vm.updateState.value as EngineUpdateState.Result
+        assertEquals(ENGINE_FAILED_UPDATE_MESSAGE, state.message)
+        assertEquals(0, engine.updateCalls)
+    }
+
+    @Test
     fun updateEngineWaitsWhileDownloadIsActive() = runTest(dispatcher) {
         val vm = viewModel()
         store.add(sampleJob("active", JobStatus.DOWNLOADING))

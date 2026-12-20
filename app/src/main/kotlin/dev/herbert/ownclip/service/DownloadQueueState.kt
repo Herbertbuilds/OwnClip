@@ -121,6 +121,21 @@ class DownloadQueueState(
         return store.updateIf(id, predicate = { it.status.isActive }, transform = transform)
     }
 
+    /**
+     * Writes the failure state unless a cancel request is already pending;
+     * check and write happen under this state's lock so a late cancel cannot
+     * slip between them. Returns true when the failure transform was written.
+     */
+    @Synchronized
+    fun failUnlessCancelRequested(id: String, transform: (DownloadJob) -> DownloadJob): Boolean {
+        if (isCancelRequestedLocked(id)) {
+            markCanceled(id)
+            return false
+        }
+        store.update(id, transform)
+        return true
+    }
+
     /** Marks the job CANCELED at a safe point; returns true if it changed. */
     @Synchronized
     fun markCanceled(id: String): Boolean {

@@ -182,6 +182,7 @@ fun OwnClipRoot(
             engineVersion = engineVersion,
             updateState = updateState,
             canUpdate = engineInit is EngineInitState.Ready && jobs.none { it.status.isActive },
+            engineFailed = engineInit is EngineInitState.Failed,
             destination = destination,
             hasHistory = jobs.any { !it.status.isActive },
             onUpdate = viewModel::updateEngine,

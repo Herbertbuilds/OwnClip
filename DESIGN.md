@@ -116,7 +116,7 @@ Two OFL variable families, bundled in `res/font/`:
 - **Bricolage Grotesque** — display voice. Wordmark, empty-state headline,
   link-sheet title, section headings, the progress percentage. Slightly
   off-register curves and tight tracking give the archive a human, printed
-  feel. Weights 600–800; widths normal.
+  feel. Weights 700–800; widths normal.
 - **Instrument Sans** — everything you read or tap. Body, metadata, buttons,
   quality chips, settings. Weights 400–600.
 

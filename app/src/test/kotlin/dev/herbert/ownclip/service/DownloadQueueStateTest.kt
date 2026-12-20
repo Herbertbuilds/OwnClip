@@ -147,7 +147,7 @@ class DownloadQueueStateTest {
         state.poll()
         state.claim("e")
         assertEquals(CancelOutcome.ACTIVE_CANCEL_REQUESTED, state.cancel("e"))
-        val failed = failUnlessCanceled(state, store, "e") {
+        val failed = state.failUnlessCancelRequested("e") {
             it.copy(status = JobStatus.FAILED, errorTitle = "Network error")
         }
         assertFalse(failed)
@@ -162,12 +162,56 @@ class DownloadQueueStateTest {
         state.enqueue("e")
         state.poll()
         state.claim("e")
-        val failed = failUnlessCanceled(state, store, "e") {
+        val failed = state.failUnlessCancelRequested("e") {
             it.copy(status = JobStatus.FAILED, errorTitle = "Network error")
         }
         assertTrue(failed)
         assertEquals(JobStatus.FAILED, store.get("e")?.status)
         assertEquals("Network error", store.get("e")?.errorTitle)
+    }
+
+    @Test
+    fun lateCancelCannotSlipBetweenFailureCheckAndWrite() {
+        val (store, state) = setUpStore()
+        store.add(job("e"))
+        state.enqueue("e")
+        state.poll()
+        state.claim("e")
+
+        val transformEntered = java.util.concurrent.CountDownLatch(1)
+        val releaseTransform = java.util.concurrent.CountDownLatch(1)
+        val cancelStarted = java.util.concurrent.CountDownLatch(1)
+        val failed = java.util.concurrent.atomic.AtomicBoolean()
+        val cancelOutcome = java.util.concurrent.atomic.AtomicReference<CancelOutcome>()
+
+        val failThread = Thread {
+            failed.set(
+                state.failUnlessCancelRequested("e") {
+                    transformEntered.countDown()
+                    releaseTransform.await()
+                    it.copy(status = JobStatus.FAILED, errorTitle = "Network error")
+                },
+            )
+        }
+        failThread.start()
+        assertTrue(transformEntered.await(5, java.util.concurrent.TimeUnit.SECONDS))
+
+        val cancelThread = Thread {
+            cancelStarted.countDown()
+            cancelOutcome.set(state.cancel("e"))
+        }
+        cancelThread.start()
+        assertTrue(cancelStarted.await(5, java.util.concurrent.TimeUnit.SECONDS))
+        Thread.sleep(100)
+        // Cancel blocks on the state lock until the failure write completes.
+        assertNull(cancelOutcome.get())
+        releaseTransform.countDown()
+        failThread.join(5_000)
+        cancelThread.join(5_000)
+
+        assertTrue(failed.get())
+        assertEquals(JobStatus.FAILED, store.get("e")?.status)
+        assertEquals(CancelOutcome.NONE, cancelOutcome.get())
     }
 
     @Test

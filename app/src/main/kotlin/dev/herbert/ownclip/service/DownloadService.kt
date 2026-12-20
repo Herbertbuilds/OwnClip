@@ -213,7 +213,7 @@ class DownloadService : Service() {
             Notifications.cancelProgress(this)
         } catch (e: Throwable) {
             val mapped = if (e is UserFacingException) e.mapped else ErrorMapper.map(e.message)
-            val failed = failUnlessCanceled(queueState, store, id) {
+            val failed = queueState.failUnlessCancelRequested(id) {
                 it.copy(
                     status = JobStatus.FAILED,
                     stage = null,
@@ -321,20 +321,3 @@ internal suspend fun <T> commitSavedOrCancel(
     return false
 }
 
-/**
- * Writes the failure state unless a cancel request is already pending, in
- * which case the job ends CANCELED instead of FAILED.
- */
-internal fun failUnlessCanceled(
-    queueState: DownloadQueueState,
-    store: JobStore,
-    id: String,
-    transform: (DownloadJob) -> DownloadJob,
-): Boolean {
-    if (queueState.isCancelRequested(id)) {
-        queueState.markCanceled(id)
-        return false
-    }
-    store.update(id, transform)
-    return true
-}
