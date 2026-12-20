@@ -46,6 +46,12 @@ data class ProgressUpdate(
     val merging: Boolean = false,
 )
 
+/** Newest-first order for DONE/CANCELED history; matches the Saved list. */
+val historyOrder: Comparator<DownloadJob> =
+    compareByDescending<DownloadJob> { it.finishedAt ?: it.createdAt }
+        .thenByDescending { it.createdAt }
+        .thenByDescending { it.id }
+
 data class DownloadJob(
     val id: String,
     val url: String,

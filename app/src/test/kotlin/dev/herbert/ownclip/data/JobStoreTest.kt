@@ -152,6 +152,29 @@ class JobStoreTest {
     }
 
     @Test
+    fun canceledNewestByFinishedTimeSurvivesTrim() {
+        val file = File(temp.root, "jobs.json")
+        val store = JobStore(file)
+        store.load()
+        val canceled = job("c", JobStatus.CANCELED, createdAt = 1L, full = true)
+            .copy(finishedAt = 9_999_999L)
+        val done = (101..300).map { job("d$it", JobStatus.DONE, createdAt = it.toLong()) }
+        store.updateAll { listOf(canceled) + done }
+
+        val reloaded = JobStore(file)
+        reloaded.load()
+        val jobs = reloaded.jobs.value
+        assertEquals(200, jobs.size)
+        assertEquals(
+            200,
+            jobs.count { it.status == JobStatus.DONE || it.status == JobStatus.CANCELED },
+        )
+        assertTrue(jobs.any { it.id == "c" })
+        assertTrue(jobs.none { it.id == "d101" })
+        assertTrue(jobs.any { it.id == "d300" })
+    }
+
+    @Test
     fun updateAndRemovePersist() {
         val file = File(temp.root, "jobs.json")
         val store = JobStore(file)

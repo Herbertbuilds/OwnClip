@@ -132,7 +132,7 @@ class JobStore(private val file: File) {
             it.status == JobStatus.DONE || it.status == JobStatus.CANCELED
         }
         if (history.size > MAX_HISTORY) {
-            val keepIds = history.sortedByDescending { it.createdAt }
+            val keepIds = history.sortedWith(historyOrder)
                 .take(MAX_HISTORY)
                 .map { it.id }
                 .toSet()

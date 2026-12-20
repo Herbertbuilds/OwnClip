@@ -152,7 +152,6 @@ class DownloadService : Service() {
                         etaSeconds = update.etaSeconds,
                         status = when (update.stage) {
                             "merging" -> JobStatus.MERGING
-                            "saving" -> JobStatus.SAVING
                             else -> JobStatus.DOWNLOADING
                         },
                     )

@@ -37,9 +37,11 @@ class AppGraph(context: Context) {
     fun start() {
         jobStore.load()
         val activeIds = jobStore.jobs.value.filter { it.status.isActive }.map { it.id }.toSet()
-        engine.cleanupStaleDownloads(activeIds)
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-            runCatching { engine.initialize() }
+            runCatching {
+                engine.cleanupStaleDownloads(activeIds)
+                engine.initialize()
+            }
         }
     }
 }

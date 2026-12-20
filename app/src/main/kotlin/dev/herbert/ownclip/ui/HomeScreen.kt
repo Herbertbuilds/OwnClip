@@ -40,6 +40,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.herbert.ownclip.core.JobCopy
 import dev.herbert.ownclip.data.DownloadJob
 import dev.herbert.ownclip.data.JobStatus
+import dev.herbert.ownclip.data.historyOrder
 import dev.herbert.ownclip.data.isActive
 import dev.herbert.ownclip.engine.EngineInitState
 import kotlinx.coroutines.launch
@@ -201,7 +202,7 @@ fun OwnClipRoot(
 
 internal fun savedJobs(jobs: List<DownloadJob>): List<DownloadJob> =
     jobs.filter { it.status == JobStatus.DONE || it.status == JobStatus.CANCELED }
-        .sortedByDescending { it.finishedAt ?: it.createdAt }
+        .sortedWith(historyOrder)
 
 internal fun savedCompletedCount(jobs: List<DownloadJob>): Int =
     jobs.count { it.status == JobStatus.DONE }
