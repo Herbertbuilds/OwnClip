@@ -70,6 +70,27 @@ class JobStore(private val file: File) {
         }
     }
 
+    /**
+     * Atomically transforms a job only when [predicate] holds under the store
+     * lock. Returns true when the predicate matched and the write happened.
+     */
+    fun updateIf(
+        id: String,
+        predicate: (DownloadJob) -> Boolean,
+        transform: (DownloadJob) -> DownloadJob,
+    ): Boolean = synchronized(lock) {
+        val current = _jobs.value
+        val index = current.indexOfFirst { it.id == id }
+        if (index < 0 || !predicate(current[index])) return@synchronized false
+        val updated = transform(current[index])
+        if (updated != current[index]) {
+            val next = current.toMutableList().also { it[index] = updated }
+            _jobs.value = next
+            persist(next)
+        }
+        true
+    }
+
     fun updateAll(transform: (List<DownloadJob>) -> List<DownloadJob>) {
         synchronized(lock) {
             val next = transform(_jobs.value)
@@ -95,7 +116,6 @@ class JobStore(private val file: File) {
     private fun recover(jobs: List<DownloadJob>, now: Long): List<DownloadJob> {
         var list = jobs.mapNotNull { job ->
             when {
-                job.status == JobStatus.CANCELED -> null
                 job.status.isActive -> job.copy(
                     status = JobStatus.INTERRUPTED,
                     stage = null,

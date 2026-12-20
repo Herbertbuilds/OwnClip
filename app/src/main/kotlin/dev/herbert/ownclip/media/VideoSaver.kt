@@ -38,6 +38,15 @@ class VideoSaver(context: Context, private val destinations: DestinationStore) {
         }
     }
 
+    /** Best-effort removal of a file saved before the job was cancelled. */
+    suspend fun deleteSaved(saved: SavedFile) = withContext(Dispatchers.IO) {
+        runCatching {
+            val uri = Uri.parse(saved.uri)
+            app.contentResolver.delete(uri, null, null)
+        }
+        Unit
+    }
+
     private fun saveToTree(treeUri: Uri, source: File, baseName: String): SavedFile {
         val tree = runCatching { DocumentFile.fromTreeUri(app, treeUri) }.getOrNull()
             ?: throw saveError("The selected folder can't be opened. Pick another folder in Settings.")

@@ -207,7 +207,7 @@ private fun HomeContent(
     val attention = jobs.filter {
         it.status == JobStatus.FAILED || it.status == JobStatus.INTERRUPTED
     }
-    val saved = jobs.filter { it.status == JobStatus.DONE }
+    val saved = jobs.filter { it.status == JobStatus.DONE || it.status == JobStatus.CANCELED }
         .sortedByDescending { it.finishedAt ?: it.createdAt }
     val hasAny = active.isNotEmpty() || attention.isNotEmpty() || saved.isNotEmpty()
 

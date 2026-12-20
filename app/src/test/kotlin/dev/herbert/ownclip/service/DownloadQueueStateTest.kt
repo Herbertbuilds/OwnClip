@@ -1,0 +1,114 @@
+package dev.herbert.ownclip.service
+
+import dev.herbert.ownclip.data.DownloadJob
+import dev.herbert.ownclip.data.JobStatus
+import dev.herbert.ownclip.data.JobStore
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+
+class DownloadQueueStateTest {
+
+    @get:Rule
+    val temp = TemporaryFolder()
+
+    private fun job(id: String, status: JobStatus = JobStatus.QUEUED) = DownloadJob(
+        id = id,
+        url = "https://youtu.be/$id",
+        title = "Title $id",
+        qualityLabel = "1080p",
+        formatSelector = "best",
+        status = status,
+        createdAt = 1_000L,
+    )
+
+    private fun setUpStore(): Pair<JobStore, DownloadQueueState> {
+        val store = JobStore(File(temp.root, "jobs.json"))
+        store.load()
+        return store to DownloadQueueState(store, now = { 5_000L }, durationMs = 60_000L)
+    }
+
+    @Test
+    fun cancelQueuedMarksCanceledAndClaimReturnsNull() {
+        val (store, state) = setUpStore()
+        store.add(job("q"))
+        state.enqueue("q")
+        assertEquals(CancelOutcome.QUEUED_CANCELED, state.cancel("q"))
+        assertEquals(JobStatus.CANCELED, store.get("q")?.status)
+        assertNull(state.claim("q"))
+        assertEquals(JobStatus.CANCELED, store.get("q")?.status)
+    }
+
+    @Test
+    fun claimThenCancelMarksCanceledNotFailed() {
+        val (store, state) = setUpStore()
+        store.add(job("a"))
+        state.enqueue("a")
+        assertEquals("a", state.poll())
+        val claimed = state.claim("a")
+        assertNotNull(claimed)
+        assertEquals(JobStatus.DOWNLOADING, claimed?.status)
+        assertEquals(CancelOutcome.ACTIVE_CANCEL_REQUESTED, state.cancel("a"))
+        assertTrue(state.isCancelRequested("a"))
+        assertTrue(state.markCanceled())
+        assertEquals(JobStatus.CANCELED, store.get("a")?.status)
+        assertTrue(store.get("a")?.status != JobStatus.FAILED)
+    }
+
+    @Test
+    fun cancelDuringSavingIsHonoured() {
+        val (store, state) = setUpStore()
+        store.add(job("s"))
+        state.enqueue("s")
+        state.poll()
+        state.claim("s")
+        store.update("s") { it.copy(status = JobStatus.SAVING, progress = 97f) }
+        assertEquals(CancelOutcome.ACTIVE_CANCEL_REQUESTED, state.cancel("s"))
+        assertTrue(state.isCancelRequested("s"))
+        // Worker checks the flag before/after saving; simulate the flag check.
+        assertTrue(state.markCanceled())
+        assertEquals(JobStatus.CANCELED, store.get("s")?.status)
+    }
+
+    @Test
+    fun teardownMarksActiveJobCanceled() {
+        val (store, state) = setUpStore()
+        store.add(job("t"))
+        state.enqueue("t")
+        state.poll()
+        state.claim("t")
+        assertEquals("t", state.teardown())
+        assertEquals(JobStatus.CANCELED, store.get("t")?.status)
+    }
+
+    @Test
+    fun lateCancelLeavesNoActiveWorkerWork() {
+        val (store, state) = setUpStore()
+        store.add(job("done", JobStatus.DONE))
+        assertEquals(CancelOutcome.NONE, state.cancel("done"))
+        assertEquals(CancelOutcome.NONE, state.cancel("missing"))
+        assertEquals(0, state.activeCount())
+        assertNull(state.poll())
+    }
+
+    @Test
+    fun cancelRequestExpiresAfterDuration() {
+        val store = JobStore(File(temp.root, "jobs.json"))
+        store.load()
+        var clock = 1_000L
+        val state = DownloadQueueState(store, now = { clock }, durationMs = 500L)
+        store.add(job("a"))
+        state.enqueue("a")
+        state.poll()
+        state.claim("a")
+        state.cancel("a")
+        assertTrue(state.isCancelRequested("a"))
+        clock += 501L
+        assertTrue(!state.isCancelRequested("a"))
+    }
+}

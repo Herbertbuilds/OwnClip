@@ -565,7 +565,11 @@ fun SavedRow(
                 val meta = buildList {
                     job.qualityLabel.takeIf { it.isNotBlank() }?.let { add(it) }
                     Formatters.duration(job.durationSeconds)?.let { add(it) }
-                    Formatters.bytes(job.sizeBytes)?.let { add(it) }
+                    if (job.status == JobStatus.CANCELED) {
+                        add(dev.herbert.ownclip.core.JobCopy.progressText(job))
+                    } else {
+                        Formatters.bytes(job.sizeBytes)?.let { add(it) }
+                    }
                     add(
                         Formatters.savedTime(
                             epochMs = job.finishedAt ?: job.createdAt,

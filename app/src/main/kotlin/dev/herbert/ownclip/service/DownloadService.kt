@@ -18,6 +18,7 @@ import dev.herbert.ownclip.data.DownloadJob
 import dev.herbert.ownclip.data.JobStatus
 import dev.herbert.ownclip.data.isActive
 import dev.herbert.ownclip.engine.DownloadCanceledException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -37,13 +38,13 @@ class DownloadService : Service() {
     private lateinit var graph: AppGraph
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val lock = Any()
-    private val queue = ArrayDeque<String>()
-    private val queuedIds = mutableSetOf<String>()
+    private lateinit var queueState: DownloadQueueState
     private var workerJob: Job? = null
 
     override fun onCreate() {
         super.onCreate()
         graph = (application as OwnClipApp).graph
+        queueState = DownloadQueueState(graph.jobStore)
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -69,21 +70,16 @@ class DownloadService : Service() {
     }
 
     override fun onDestroy() {
+        val active = synchronized(lock) { queueState.teardown() }
+        if (active != null) graph.engine.cancel(active)
         scope.cancel()
         super.onDestroy()
     }
 
     private fun enqueue(id: String) {
         val shouldStartWorker = synchronized(lock) {
-            if (id !in queuedIds) {
-                queuedIds += id
-                queue.addLast(id)
-            }
-            if (workerJob == null) {
-                true
-            } else {
-                false
-            }
+            queueState.enqueue(id)
+            workerJob == null
         }
         if (shouldStartWorker) {
             synchronized(lock) {
@@ -99,7 +95,7 @@ class DownloadService : Service() {
     private suspend fun runQueue() {
         while (true) {
             val nextId = synchronized(lock) {
-                val id = queue.removeFirstOrNull()
+                val id = queueState.poll()
                 if (id == null) {
                     workerJob = null
                 }
@@ -108,14 +104,16 @@ class DownloadService : Service() {
             try {
                 processJob(nextId)
             } finally {
-                synchronized(lock) { queuedIds.remove(nextId) }
+                synchronized(lock) { queueState.finish(nextId) }
             }
         }
         finishIfIdle()
     }
 
     private fun finishIfIdle() {
-        val stillBusy = synchronized(lock) { queue.isNotEmpty() || workerJob != null }
+        val stillBusy = synchronized(lock) {
+            workerJob != null || queueState.hasQueued()
+        }
         if (stillBusy || graph.jobStore.activeCount() > 0) return
         Notifications.cancelProgress(this)
         stopForeground(STOP_FOREGROUND_REMOVE)
@@ -124,21 +122,7 @@ class DownloadService : Service() {
 
     private suspend fun processJob(id: String) {
         val store = graph.jobStore
-        val initial = store.get(id) ?: return
-        if (initial.status != JobStatus.QUEUED) return
-
-        store.update(id) {
-            it.copy(
-                status = JobStatus.DOWNLOADING,
-                stage = "video",
-                progress = 0f,
-                etaSeconds = null,
-                errorTitle = null,
-                errorDetail = null,
-                errorIsExtractor = false,
-                finishedAt = null,
-            )
-        }
+        val initial = queueState.claim(id) ?: return
         var lastNotifyAt = 0L
         var lastNotifyProgress = -1f
         fun maybePostProgress(force: Boolean = false) {
@@ -170,6 +154,7 @@ class DownloadService : Service() {
                 maybePostProgress()
             }
 
+            if (queueState.isCancelRequested(id)) throw DownloadCanceledException()
             store.update(id) {
                 it.copy(
                     status = JobStatus.SAVING,
@@ -179,8 +164,13 @@ class DownloadService : Service() {
                 )
             }
             maybePostProgress(force = true)
+            if (queueState.isCancelRequested(id)) throw DownloadCanceledException()
 
             val saved = graph.saver.saveVideo(file, initial.title)
+            if (queueState.isCancelRequested(id) || store.get(id)?.status == JobStatus.CANCELED) {
+                graph.saver.deleteSaved(saved)
+                throw DownloadCanceledException()
+            }
             store.update(id) {
                 it.copy(
                     status = JobStatus.DONE,
@@ -207,8 +197,12 @@ class DownloadService : Service() {
                     openVideoPendingIntent(done),
                 )
             }
+        } catch (e: CancellationException) {
+            queueState.markCanceled()
+            Notifications.cancelProgress(this)
+            throw e
         } catch (_: DownloadCanceledException) {
-            store.remove(id)
+            queueState.markCanceled()
             Notifications.cancelProgress(this)
         } catch (e: Throwable) {
             val mapped = if (e is UserFacingException) e.mapped else ErrorMapper.map(e.message)
@@ -235,18 +229,20 @@ class DownloadService : Service() {
 
     private fun cancelJob(id: String) {
         val store = graph.jobStore
-        val job = store.get(id) ?: return
-        when {
-            job.status == JobStatus.QUEUED -> {
-                synchronized(lock) {
-                    queue.remove(id)
-                    queuedIds.remove(id)
+        val before = store.get(id)
+        if (before == null) {
+            finishIfIdle()
+            return
+        }
+        val outcome = synchronized(lock) { queueState.cancel(id) }
+        when (outcome) {
+            CancelOutcome.QUEUED_CANCELED -> finishIfIdle()
+            CancelOutcome.ACTIVE_CANCEL_REQUESTED -> {
+                if (before.status == JobStatus.DOWNLOADING || before.status == JobStatus.MERGING) {
+                    graph.engine.cancel(id)
                 }
-                store.remove(id)
-                finishIfIdle()
             }
-            job.status.isActive -> graph.engine.cancel(id)
-            else -> Unit
+            CancelOutcome.NONE -> finishIfIdle()
         }
     }
 

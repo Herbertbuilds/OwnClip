@@ -91,7 +91,7 @@ class JobStoreTest {
     }
 
     @Test
-    fun canceledJobsAreDroppedOnLoad() {
+    fun canceledJobsSurviveLoad() {
         val file = File(temp.root, "jobs.json")
         val store = JobStore(file)
         store.load()
@@ -100,7 +100,8 @@ class JobStoreTest {
 
         val reloaded = JobStore(file)
         reloaded.load()
-        assertEquals(listOf("k"), reloaded.jobs.value.map { it.id })
+        assertEquals(listOf("c", "k"), reloaded.jobs.value.map { it.id })
+        assertEquals(JobStatus.CANCELED, reloaded.get("c")?.status)
     }
 
     @Test
@@ -186,5 +187,36 @@ class JobStoreTest {
         store.update("q") { it.copy(status = JobStatus.MERGING) }
         store.update("d") { it.copy(status = JobStatus.SAVING) }
         assertEquals(2, store.activeCount())
+    }
+
+    @Test
+    fun updateIfOnlyWritesWhenPredicateHolds() {
+        val store = JobStore(File(temp.root, "jobs.json"))
+        store.load()
+        store.add(job("a", JobStatus.QUEUED))
+        val missed = store.updateIf("a", { it.status == JobStatus.DONE }) {
+            it.copy(status = JobStatus.FAILED)
+        }
+        assertTrue(!missed)
+        assertEquals(JobStatus.QUEUED, store.get("a")?.status)
+        val applied = store.updateIf("a", { it.status == JobStatus.QUEUED }) {
+            it.copy(status = JobStatus.DOWNLOADING)
+        }
+        assertTrue(applied)
+        assertEquals(JobStatus.DOWNLOADING, store.get("a")?.status)
+    }
+
+    @Test
+    fun canceledJobSurvivesReload() {
+        val file = File(temp.root, "jobs.json")
+        val store = JobStore(file)
+        store.load()
+        store.add(job("c", JobStatus.QUEUED))
+        assertTrue(store.updateIf("c", { it.status == JobStatus.QUEUED }) {
+            it.copy(status = JobStatus.CANCELED, finishedAt = 5_000L)
+        })
+        val reloaded = JobStore(file)
+        reloaded.load()
+        assertEquals(JobStatus.CANCELED, reloaded.get("c")?.status)
     }
 }
