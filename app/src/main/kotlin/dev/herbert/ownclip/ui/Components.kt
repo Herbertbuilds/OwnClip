@@ -458,6 +458,7 @@ fun AttentionSlip(
     onRetry: () -> Unit,
     onUpdateEngine: () -> Unit,
     onRemove: () -> Unit,
+    retryEnabled: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     val extra = LocalOwnClipColors.current
@@ -501,6 +502,7 @@ fun AttentionSlip(
                 ) {
                     Surface(
                         onClick = onRetry,
+                        enabled = retryEnabled,
                         shape = RoundedCornerShape(10.dp),
                         color = MaterialTheme.colorScheme.primaryContainer,
                         contentColor = MaterialTheme.colorScheme.onPrimaryContainer,

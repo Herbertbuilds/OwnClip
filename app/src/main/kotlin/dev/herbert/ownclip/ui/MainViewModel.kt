@@ -135,7 +135,21 @@ class MainViewModel(
         _preview.value = null
     }
 
+    private fun engineUpdateBlocked(): Boolean =
+        _updateState.value is EngineUpdateState.Updating
+
+    private fun showEngineUpdateBusy() {
+        _updateState.value = EngineUpdateState.Result(
+            message = "Wait for the engine update to finish, then try again.",
+            isError = false,
+        )
+    }
+
     fun queueDownload(): QueueResult? {
+        if (engineUpdateBlocked()) {
+            showEngineUpdateBusy()
+            return null
+        }
         val current = _preview.value ?: return null
         val loaded = current.phase as? PreviewPhase.Loaded ?: return null
         val selected = loaded.selected
@@ -171,6 +185,10 @@ class MainViewModel(
     }
 
     fun retryJob(id: String) {
+        if (engineUpdateBlocked()) {
+            showEngineUpdateBusy()
+            return
+        }
         val job = store.get(id) ?: return
         if (job.status != JobStatus.FAILED && job.status != JobStatus.INTERRUPTED) return
         val replacement = job.copy(

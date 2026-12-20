@@ -74,6 +74,7 @@ fun LinkSheet(
                     video = phase.video,
                     selected = phase.selected,
                     destinationLabel = destinationLabel,
+                    updating = updateState is EngineUpdateState.Updating,
                     onSelectQuality = onSelectQuality,
                     onDownload = onDownload,
                 )
@@ -128,6 +129,7 @@ private fun LoadedContent(
     video: dev.herbert.ownclip.data.FetchedVideo,
     selected: QualityOption,
     destinationLabel: String,
+    updating: Boolean,
     onSelectQuality: (String) -> Unit,
     onDownload: () -> Unit,
 ) {
@@ -199,6 +201,7 @@ private fun LoadedContent(
     PrimaryLabelButton(
         text = "Download MP4",
         onClick = onDownload,
+        enabled = !updating,
         modifier = Modifier.fillMaxWidth(),
     )
     Spacer(Modifier.height(8.dp))

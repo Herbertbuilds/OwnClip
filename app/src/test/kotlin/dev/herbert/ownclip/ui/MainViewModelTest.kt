@@ -408,6 +408,32 @@ class MainViewModelTest {
     }
 
     @Test
+    fun queueDownloadBlockedWhileEngineUpdating() = runTest(dispatcher) {
+        val vm = viewModel()
+        vm.onTextReceived("https://youtu.be/abc")
+        advanceUntilIdle()
+        vm.updateEngine()
+        val result = vm.queueDownload()
+        assertNull(result)
+        assertTrue(vm.jobs.value.isEmpty())
+        assertTrue(started.isEmpty())
+        assertTrue(vm.preview.value != null)
+        advanceUntilIdle()
+    }
+
+    @Test
+    fun retryJobBlockedWhileEngineUpdating() = runTest(dispatcher) {
+        val vm = viewModel()
+        val failed = sampleJob("failed", JobStatus.FAILED)
+        store.add(failed)
+        vm.updateEngine()
+        vm.retryJob("failed")
+        assertEquals(listOf(failed), vm.jobs.value)
+        assertTrue(started.isEmpty())
+        advanceUntilIdle()
+    }
+
+    @Test
     fun updateEngineReportsUpdatedVersion() = runTest(dispatcher) {
         val vm = viewModel()
         engine.updateResult = EngineUpdate(updated = true, version = "2026.12.20")

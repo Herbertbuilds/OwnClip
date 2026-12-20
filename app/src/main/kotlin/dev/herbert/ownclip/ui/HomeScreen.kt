@@ -126,6 +126,7 @@ fun OwnClipRoot(
                 nowMs = nowMs,
                 pasteEnabled = pasteEnabled,
                 destinationLabel = destination.label,
+                engineUpdating = updateState is EngineUpdateState.Updating,
                 onPaste = ::pasteFromClipboard,
                 onRetryInit = viewModel::retryInit,
                 onCancelJob = viewModel::cancelJob,
@@ -194,6 +195,7 @@ private fun HomeContent(
     nowMs: Long,
     pasteEnabled: Boolean,
     destinationLabel: String,
+    engineUpdating: Boolean,
     onPaste: () -> Unit,
     onRetryInit: () -> Unit,
     onCancelJob: (String) -> Unit,
@@ -274,6 +276,7 @@ private fun HomeContent(
                         onRetry = { onRetryJob(job.id) },
                         onUpdateEngine = onUpdateEngineFromSlip,
                         onRemove = { onRemoveJob(job.id) },
+                        retryEnabled = !engineUpdating,
                     )
                     Spacer(Modifier.height(12.dp))
                 }
