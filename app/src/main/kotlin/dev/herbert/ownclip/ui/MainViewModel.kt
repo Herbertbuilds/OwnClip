@@ -238,6 +238,13 @@ class MainViewModel(
 
     fun updateEngine() {
         if (updateJob?.isActive == true) return
+        if (engine.initState.value !is EngineInitState.Ready) {
+            _updateState.value = EngineUpdateState.Result(
+                message = "Wait for the engine to finish starting, then try again.",
+                isError = false,
+            )
+            return
+        }
         if (store.activeCount() > 0) {
             _updateState.value = EngineUpdateState.Result(
                 message = "Wait for the current download to finish, then update the engine.",

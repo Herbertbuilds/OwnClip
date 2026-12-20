@@ -145,7 +145,7 @@ fun SettingsSheet(
             if (!canUpdate) {
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    text = "Wait for the current download to finish before updating.",
+                    text = "Wait for the engine to be ready and any download to finish before updating.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

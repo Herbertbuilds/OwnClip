@@ -396,6 +396,18 @@ class MainViewModelTest {
     }
 
     @Test
+    fun updateEngineWaitsUntilEngineIsReady() = runTest(dispatcher) {
+        engine.state.value = EngineInitState.Loading
+        val vm = viewModel()
+        vm.updateEngine()
+        advanceUntilIdle()
+
+        val state = vm.updateState.value as EngineUpdateState.Result
+        assertTrue(state.message.contains("engine to finish starting"))
+        assertEquals(0, engine.updateCalls)
+    }
+
+    @Test
     fun updateEngineWaitsWhileDownloadIsActive() = runTest(dispatcher) {
         val vm = viewModel()
         store.add(sampleJob("active", JobStatus.DOWNLOADING))
