@@ -5,8 +5,8 @@ import kotlin.math.floor
 
 /**
  * Maps yt-dlp's per-stream percentages into a single 0..100 progress value
- * with a known stage. Download work occupies 0..90, merging 92, saving 97;
- * the service moves to 100 when MediaStore has the file.
+ * with a known stage. Download work occupies 0..90, merging 92; the service
+ * sets saving at 97 and completion at 100 once the file is saved.
  *
  * Single stream: percent * 0.9.
  * Two streams (video+audio): video percent * 0.45, then 45 + audio percent * 0.45.
@@ -57,7 +57,7 @@ class ProgressTracker(private val twoStream: Boolean) {
     }
 
     private fun emit(stage: String, progress: Float, eta: Long?, merging: Boolean): ProgressUpdate {
-        val floored = if (stage == "saving" || stage == "merging") progress else floor(progress)
+        val floored = if (stage == "merging") progress else floor(progress)
         val next = maxOf(lastProgress, floored)
         lastProgress = next
         return ProgressUpdate(stage = stage, progress = next, etaSeconds = eta, merging = merging)
