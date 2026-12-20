@@ -16,6 +16,9 @@ import dev.herbert.ownclip.data.FormatInfo
 import dev.herbert.ownclip.data.Platform
 import dev.herbert.ownclip.data.ProgressUpdate
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import org.json.JSONObject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -234,31 +237,31 @@ class YtDlpEngine(context: Context) : VideoEngine {
     ): EngineUpdate = withContext(Dispatchers.IO) {
         ensureReady()
         try {
-            val current = installedVersion()
-            val latestTag = fetchLatestTagWithRetry()
-                ?: throw IOException("couldn't find the latest yt-dlp release")
-            if (current != null && !EngineVersion.isNewerVersion(latestTag, current)) {
-                return@withContext EngineUpdate(updated = false, version = readVersion())
-            }
-            val sumsUrl = EngineUpdate.releaseAsset(latestTag, EngineUpdate.SUMS_NAME).url
-            val sumsText = fetchTextWithRetry(sumsUrl)
-            val expectedSha = EngineUpdate.sha256For(sumsText, EngineUpdate.ASSET_NAME)
-                ?: throw IOException("the release didn't include a yt-dlp checksum")
-            val updateDir = File(File(app.cacheDir, "engine-update"), latestTag)
-            val temp = File(updateDir, "yt-dlp.part")
-            val meta = File(updateDir, "yt-dlp.meta")
-            val asset = EngineUpdate.releaseAsset(latestTag, EngineUpdate.ASSET_NAME)
-            val downloaded = downloadEngine(temp, meta, asset, expectedSha, onProgress)
-            val version = readEngineVersion(downloaded)
-                ?: throw IOException("the downloaded file was not a yt-dlp release")
-            if (current != null && !EngineVersion.isNewerVersion(version, current)) {
-                downloaded.delete()
-                meta.delete()
-                return@withContext EngineUpdate(updated = false, version = readVersion())
-            }
-            installEngine(downloaded)
-            cachedVersion = readVersion()
-            EngineUpdate(updated = true, version = cachedVersion)
+            runEngineUpdate(
+                mutex = updateMutex,
+                currentVersion = { installedVersion() },
+                readVersion = { readVersion() },
+                latestTag = { fetchLatestTagWithRetry() },
+                fetchSums = { fetchTextWithRetry(it) },
+                download = { asset, expectedSha, progress ->
+                    val updateDir = File(File(app.cacheDir, "engine-update"), asset.tag)
+                    val temp = File(updateDir, "yt-dlp.part")
+                    val meta = File(updateDir, "yt-dlp.meta")
+                    downloadEngine(temp, meta, asset, expectedSha, progress)
+                },
+                readAssetVersion = { readEngineVersion(it) },
+                install = {
+                    installEngine(it)
+                    cachedVersion = readVersion()
+                },
+                deleteAsset = { file ->
+                    file.delete()
+                    File(file.parentFile, "yt-dlp.meta").delete()
+                },
+                onProgress = onProgress,
+            )
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Throwable) {
             android.util.Log.e("OwnClipEngine", "engine update failed", e)
             val message = when (e) {
@@ -288,16 +291,18 @@ class YtDlpEngine(context: Context) : VideoEngine {
     }
 
     /** Pulls the release tag out of the redirect from /releases/latest; avoids the rate-limited API. */
-    private fun fetchLatestTagWithRetry(): String? {
+    private suspend fun fetchLatestTagWithRetry(): String? {
         var lastError: Throwable? = null
         repeat(3) { attempt ->
             try {
                 val tag = fetchLatestTag()
                 if (tag != null) return tag
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Throwable) {
                 lastError = e
             }
-            if (attempt < 2) Thread.sleep(1000L * (attempt + 1))
+            if (attempt < 2) delay(1000L * (attempt + 1))
         }
         val err = lastError
         if (err != null) throw (err as? IOException ?: IOException(err))
@@ -334,32 +339,32 @@ class YtDlpEngine(context: Context) : VideoEngine {
         return null
     }
 
-    private fun fetchTextWithRetry(url: String): String {
+    private suspend fun fetchTextWithRetry(url: String): String {
         var lastError: Throwable? = null
         repeat(3) { attempt ->
             try {
                 return fetchText(url)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Throwable) {
                 lastError = e
             }
-            if (attempt < 2) Thread.sleep(1000L * (attempt + 1))
+            if (attempt < 2) delay(1000L * (attempt + 1))
         }
         val err = lastError
         throw (err as? IOException ?: IOException(err?.message ?: "network error", err))
     }
 
-    private fun fetchText(url: String): String {
+    private suspend fun fetchText(url: String): String {
         val fetcher = HttpReleaseFetcher(USER_AGENT, CONNECT_TIMEOUT_MS, READ_TIMEOUT_MS)
-        return kotlinx.coroutines.runBlocking {
-            val response = fetcher.get(url, 0L, null)
-            response.body.use { body ->
-                if (response.code != HttpURLConnection.HTTP_OK) throw IOException("HTTP ${response.code}")
-                body.bufferedReader().readText()
-            }
+        val response = fetcher.get(url, 0L, null)
+        return response.body.use { body ->
+            if (response.code != HttpURLConnection.HTTP_OK) throw IOException("HTTP ${response.code}")
+            body.bufferedReader().readText()
         }
     }
 
-    private fun downloadEngine(
+    private suspend fun downloadEngine(
         temp: File,
         meta: File,
         asset: ReleaseAsset,
@@ -371,11 +376,12 @@ class YtDlpEngine(context: Context) : VideoEngine {
         val fetcher = HttpReleaseFetcher(USER_AGENT, CONNECT_TIMEOUT_MS, READ_TIMEOUT_MS)
         var lastError: Throwable? = null
         repeat(MAX_DOWNLOAD_ATTEMPTS) { attempt ->
-            if (attempt > 0) Thread.sleep(1500L * attempt)
+            currentCoroutineContext().ensureActive()
+            if (attempt > 0) delay(1500L * attempt)
             try {
-                return kotlinx.coroutines.runBlocking {
-                    downloader.download(fetcher, onProgress)
-                }
+                return downloader.download(fetcher, onProgress)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: IOException) {
                 lastError = e
                 android.util.Log.w("OwnClipEngine", "engine download attempt ${attempt + 1} failed", e)
@@ -473,6 +479,7 @@ class YtDlpEngine(context: Context) : VideoEngine {
     }
 
     companion object {
+        private val updateMutex = Mutex()
         private const val LATEST_RELEASE_URL =
             "https://github.com/yt-dlp/yt-dlp/releases/latest"
         private const val USER_AGENT = "OwnClip/1.1 (Android)"

@@ -1,5 +1,6 @@
 package dev.herbert.ownclip.engine
 
+import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -199,6 +200,101 @@ class EngineUpdateTest {
         } catch (_: IOException) {
         }
         assertTrue(!part.exists())
+    }
+
+    @Test
+    fun concurrentUpdatesRunDownloadOnce() = runTest {
+        val mutex = kotlinx.coroutines.sync.Mutex()
+        var version: String? = "2026.01.01"
+        var downloadCount = 0
+        val tagCalls = java.util.concurrent.atomic.AtomicInteger(0)
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val started = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val block: suspend (dev.herbert.ownclip.engine.ReleaseAsset, String, (Int?) -> Unit) -> File = { _, _, _ ->
+            downloadCount++
+            started.complete(Unit)
+            gate.await()
+            File(temp.root, "asset").apply { writeText("ok") }
+        }
+        val first = async {
+            runEngineUpdate(
+                mutex = mutex,
+                currentVersion = { version },
+                readVersion = { version ?: "Bundled" },
+                latestTag = { tagCalls.incrementAndGet(); "2026.12.12" },
+                fetchSums = { "0".repeat(64) + "  yt-dlp\n" },
+                download = block,
+                readAssetVersion = { "2026.12.12" },
+                install = { version = "2026.12.12" },
+                deleteAsset = { it.delete() },
+                onProgress = {},
+            )
+        }
+        started.await()
+        val second = async {
+            runEngineUpdate(
+                mutex = mutex,
+                currentVersion = { version },
+                readVersion = { version ?: "Bundled" },
+                latestTag = { tagCalls.incrementAndGet(); "2026.12.12" },
+                fetchSums = { "0".repeat(64) + "  yt-dlp\n" },
+                download = block,
+                readAssetVersion = { "2026.12.12" },
+                install = { version = "2026.12.12" },
+                deleteAsset = { it.delete() },
+                onProgress = {},
+            )
+        }
+        gate.complete(Unit)
+        val a = first.await()
+        val b = second.await()
+        assertEquals(1, downloadCount)
+        assertTrue(a.updated)
+        assertTrue(!b.updated)
+        assertEquals("2026.12.12", b.version)
+    }
+
+    @Test
+    fun cancellationRethrowsWithoutInstallingAndKeepsTemp() = runTest {
+        val full = "helloworld".toByteArray()
+        val (dl, part) = downloader(temp.root, sha(full))
+        val fetcher = object : ReleaseFetcher {
+            override suspend fun get(url: String, start: Long, ifRange: String?): ReleaseResponse {
+                val body = object : java.io.InputStream() {
+                    private var first = true
+                    override fun read(): Int = throw UnsupportedOperationException()
+                    override fun read(b: ByteArray, off: Int, len: Int): Int {
+                        if (first) {
+                            first = false
+                            b[off] = 'h'.code.toByte()
+                            return 1
+                        }
+                        throw kotlinx.coroutines.CancellationException("cancelled")
+                    }
+                }
+                return ReleaseResponse(200, full.size.toLong(), null, "etag1", body)
+            }
+        }
+        var installed = false
+        try {
+            runEngineUpdate(
+                mutex = kotlinx.coroutines.sync.Mutex(),
+                currentVersion = { "2026.01.01" },
+                readVersion = { "2026.01.01" },
+                latestTag = { "2026.12.12" },
+                fetchSums = { EngineUpdate.sha256(File(temp.root, "sha.tmp").apply { writeBytes("helloworld".toByteArray()) }) + "  yt-dlp\n" },
+                download = { _, _, progress -> dl.download(fetcher, progress) },
+                readAssetVersion = { "2026.12.12" },
+                install = { installed = true },
+                deleteAsset = { it.delete() },
+                onProgress = {},
+            )
+            fail("expected cancellation")
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            assertEquals("cancelled", e.message)
+        }
+        assertTrue(!installed)
+        assertTrue(part.exists())
     }
 
     @Test

@@ -2,6 +2,8 @@ package dev.herbert.ownclip.engine
 
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
@@ -61,6 +63,46 @@ internal object EngineUpdateHelpers {
         val total = match.groupValues[3].toLongOrNull()
         return start to total
     }
+}
+
+/**
+ * Runs one engine update under [mutex]. The second concurrent caller waits,
+ * then sees the freshly installed version and skips the download.
+ */
+internal suspend fun runEngineUpdate(
+    mutex: Mutex,
+    currentVersion: () -> String?,
+    readVersion: () -> String,
+    latestTag: suspend () -> String?,
+    fetchSums: suspend (String) -> String,
+    download: suspend (ReleaseAsset, String, (Int?) -> Unit) -> File,
+    readAssetVersion: (File) -> String?,
+    install: (File) -> Unit,
+    deleteAsset: (File) -> Unit,
+    onProgress: (Int?) -> Unit,
+): EngineUpdate = mutex.withLock {
+    currentCoroutineContext().ensureActive()
+    val current = currentVersion()
+    val tag = latestTag() ?: throw IOException("couldn't find the latest yt-dlp release")
+    if (current != null && !EngineVersion.isNewerVersion(tag, current)) {
+        return@withLock EngineUpdate(updated = false, version = readVersion())
+    }
+    val sumsUrl = EngineUpdate.releaseAsset(tag, EngineUpdate.SUMS_NAME).url
+    val sumsText = fetchSums(sumsUrl)
+    val expectedSha = EngineUpdate.sha256For(sumsText, EngineUpdate.ASSET_NAME)
+        ?: throw IOException("the release didn't include a yt-dlp checksum")
+    val asset = EngineUpdate.releaseAsset(tag, EngineUpdate.ASSET_NAME)
+    val downloaded = download(asset, expectedSha, onProgress)
+    currentCoroutineContext().ensureActive()
+    val version = readAssetVersion(downloaded)
+        ?: throw IOException("the downloaded file was not a yt-dlp release")
+    if (current != null && !EngineVersion.isNewerVersion(version, current)) {
+        deleteAsset(downloaded)
+        return@withLock EngineUpdate(updated = false, version = readVersion())
+    }
+    currentCoroutineContext().ensureActive()
+    install(downloaded)
+    EngineUpdate(updated = true, version = readVersion())
 }
 
 /**
