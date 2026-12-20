@@ -312,6 +312,7 @@ private fun HomeContent(
                     SavedRow(
                         job = job,
                         nowMs = nowMs,
+                        destinationLabel = destinationLabel,
                         onRemove = { onRemoveJob(job.id) },
                     )
                 }

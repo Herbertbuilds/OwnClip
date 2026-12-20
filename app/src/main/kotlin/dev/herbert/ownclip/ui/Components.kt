@@ -547,6 +547,7 @@ fun AttentionSlip(
 fun SavedRow(
     job: DownloadJob,
     nowMs: Long,
+    destinationLabel: String,
     onRemove: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -573,7 +574,7 @@ fun SavedRow(
                     job.qualityLabel.takeIf { it.isNotBlank() }?.let { add(it) }
                     Formatters.duration(job.durationSeconds)?.let { add(it) }
                     if (job.status == JobStatus.CANCELED) {
-                        add(dev.herbert.ownclip.core.JobCopy.progressText(job))
+                        add(JobCopy.progressLabels(job, destinationLabel).joinToString(" · "))
                     } else {
                         Formatters.bytes(job.sizeBytes)?.let { add(it) }
                     }

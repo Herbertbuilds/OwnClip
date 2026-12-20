@@ -33,9 +33,6 @@ object JobCopy {
         }
     }
 
-    fun progressText(job: DownloadJob): String =
-        progressLabels(job, "Movies/OwnClip").joinToString(" · ")
-
     /** Screen-reader status for the progress strip, independent of visible labels. */
     fun stateDescription(job: DownloadJob): String = when {
         job.status == JobStatus.QUEUED -> "Waiting to start"
