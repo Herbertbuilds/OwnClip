@@ -1,7 +1,6 @@
 package dev.herbert.ownclip.core
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -59,14 +58,5 @@ class ProgressTrackerTest {
         assertEquals("merging", merged.stage)
         assertEquals(92f, merged.progress, 0.001f)
         assertTrue(merged.merging)
-    }
-
-    @Test
-    fun savingStage() {
-        val tracker = ProgressTracker(twoStream = false)
-        val saved = tracker.saving()
-        assertEquals("saving", saved.stage)
-        assertEquals(97f, saved.progress, 0.001f)
-        assertFalse(saved.merging)
     }
 }

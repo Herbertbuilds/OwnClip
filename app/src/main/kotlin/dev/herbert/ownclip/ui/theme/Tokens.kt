@@ -35,7 +35,6 @@ object LightTokens {
     const val errorContainer = 0xFFF9DEDC
     const val onErrorContainer = 0xFF410E0B
 
-    const val warningInk = 0xFF7A5600
     const val warningContainer = 0xFFFBE7BE
     const val onWarningContainer = 0xFF3A2A05
     const val warningMark = 0xFFE09A1B
@@ -69,7 +68,6 @@ object DarkTokens {
     const val errorContainer = 0xFF93000A
     const val onErrorContainer = 0xFFFFDAD6
 
-    const val warningInk = 0xFFF3C36B
     const val warningContainer = 0xFF4A3812
     const val onWarningContainer = 0xFFFFE2A6
     const val warningMark = 0xFFE8A52A
@@ -99,7 +97,6 @@ data class SourceColors(
 
 @Immutable
 data class ExtraColors(
-    val warningInk: Color,
     val warningContainer: Color,
     val onWarningContainer: Color,
     val warningMark: Color,
@@ -107,7 +104,6 @@ data class ExtraColors(
 )
 
 val LightOwnClipColors = ExtraColors(
-    warningInk = Color(LightTokens.warningInk),
     warningContainer = Color(LightTokens.warningContainer),
     onWarningContainer = Color(LightTokens.onWarningContainer),
     warningMark = Color(LightTokens.warningMark),
@@ -120,7 +116,6 @@ val LightOwnClipColors = ExtraColors(
 )
 
 val DarkOwnClipColors = ExtraColors(
-    warningInk = Color(DarkTokens.warningInk),
     warningContainer = Color(DarkTokens.warningContainer),
     onWarningContainer = Color(DarkTokens.onWarningContainer),
     warningMark = Color(DarkTokens.warningMark),

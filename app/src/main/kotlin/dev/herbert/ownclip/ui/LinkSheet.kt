@@ -34,6 +34,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import dev.herbert.ownclip.core.Formatters
+import dev.herbert.ownclip.core.MappedError
+import dev.herbert.ownclip.data.FetchedVideo
+import dev.herbert.ownclip.data.Platform
 import dev.herbert.ownclip.data.QualityOption
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -92,7 +95,7 @@ fun LinkSheet(
 }
 
 @Composable
-private fun FetchingContent(platform: dev.herbert.ownclip.data.Platform) {
+private fun FetchingContent(platform: Platform) {
     Text(
         text = "Save this video",
         style = MaterialTheme.typography.displayMedium,
@@ -126,7 +129,7 @@ private fun FetchingContent(platform: dev.herbert.ownclip.data.Platform) {
 @Composable
 private fun LoadedContent(
     preview: PreviewState,
-    video: dev.herbert.ownclip.data.FetchedVideo,
+    video: FetchedVideo,
     selected: QualityOption,
     destinationLabel: String,
     updating: Boolean,
@@ -214,7 +217,7 @@ private fun LoadedContent(
 
 @Composable
 private fun ErrorContent(
-    error: dev.herbert.ownclip.core.MappedError,
+    error: MappedError,
     canRetry: Boolean,
     updateState: EngineUpdateState,
     onRetry: () -> Unit,

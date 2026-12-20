@@ -12,14 +12,6 @@ import dev.herbert.ownclip.R
 private val BricolageFamily = FontFamily(
     Font(
         resId = R.font.bricolage_grotesque,
-        weight = FontWeight.W600,
-        variationSettings = FontVariation.Settings(
-            FontVariation.weight(600),
-            FontVariation.width(100f),
-        ),
-    ),
-    Font(
-        resId = R.font.bricolage_grotesque,
         weight = FontWeight.W700,
         variationSettings = FontVariation.Settings(
             FontVariation.weight(700),

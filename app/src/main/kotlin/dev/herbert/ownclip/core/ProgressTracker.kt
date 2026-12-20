@@ -56,8 +56,6 @@ class ProgressTracker(private val twoStream: Boolean) {
         return emit(stage, floor(scaled), eta, merging = false)
     }
 
-    fun saving(): ProgressUpdate = emit("saving", 97f, null, merging = false)
-
     private fun emit(stage: String, progress: Float, eta: Long?, merging: Boolean): ProgressUpdate {
         val floored = if (stage == "saving" || stage == "merging") progress else floor(progress)
         val next = maxOf(lastProgress, floored)

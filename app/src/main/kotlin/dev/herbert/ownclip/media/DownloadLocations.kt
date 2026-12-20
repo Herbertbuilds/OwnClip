@@ -64,8 +64,7 @@ class DownloadLocations(context: Context) : DestinationStore {
     }
 
     companion object {
-        const val PREFS = "ownclip_prefs"
-        const val DEFAULT_LABEL = DownloadDestination.DEFAULT_LABEL
+        private const val PREFS = "ownclip_prefs"
         private const val KEY_TREE = "destination_tree"
         private const val KEY_LABEL = "destination_label"
         val DEFAULT = DownloadDestination(null, DownloadDestination.DEFAULT_LABEL)
