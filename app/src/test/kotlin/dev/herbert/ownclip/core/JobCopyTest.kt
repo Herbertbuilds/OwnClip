@@ -124,6 +124,13 @@ class JobCopyTest {
     }
 
     @Test
+    fun canceledRowTextIsPlainCanceledWithoutMiddleDot() {
+        val text = JobCopy.stateDescription(job(status = JobStatus.CANCELED))
+        assertEquals("Canceled", text)
+        assertTrue("middle dot in $text", !text.contains("·"))
+    }
+
+    @Test
     fun freeSpaceTextNamesShortfall() {
         val text = JobCopy.freeSpaceText(2_000_000_000, 1_500_000_000)
         assertTrue(text.contains("500 MB"))

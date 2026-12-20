@@ -199,6 +199,13 @@ fun OwnClipRoot(
     }
 }
 
+internal fun savedJobs(jobs: List<DownloadJob>): List<DownloadJob> =
+    jobs.filter { it.status == JobStatus.DONE || it.status == JobStatus.CANCELED }
+        .sortedByDescending { it.finishedAt ?: it.createdAt }
+
+internal fun savedCompletedCount(jobs: List<DownloadJob>): Int =
+    jobs.count { it.status == JobStatus.DONE }
+
 @Composable
 private fun HomeContent(
     jobs: List<DownloadJob>,
@@ -218,8 +225,7 @@ private fun HomeContent(
     val attention = jobs.filter {
         it.status == JobStatus.FAILED || it.status == JobStatus.INTERRUPTED
     }
-    val saved = jobs.filter { it.status == JobStatus.DONE || it.status == JobStatus.CANCELED }
-        .sortedByDescending { it.finishedAt ?: it.createdAt }
+    val saved = savedJobs(jobs)
     val hasAny = active.isNotEmpty() || attention.isNotEmpty() || saved.isNotEmpty()
 
     LazyColumn(
@@ -303,7 +309,7 @@ private fun HomeContent(
                 item(key = "saved-header") {
                     SectionHeader(
                         title = "Saved",
-                        count = saved.size,
+                        count = savedCompletedCount(saved),
                         meta = destinationLabel,
                     )
                     Spacer(Modifier.height(4.dp))
@@ -312,7 +318,6 @@ private fun HomeContent(
                     SavedRow(
                         job = job,
                         nowMs = nowMs,
-                        destinationLabel = destinationLabel,
                         onRemove = { onRemoveJob(job.id) },
                     )
                 }
