@@ -15,6 +15,7 @@ import dev.herbert.ownclip.data.FetchedVideo
 import dev.herbert.ownclip.data.FormatInfo
 import dev.herbert.ownclip.data.Platform
 import dev.herbert.ownclip.data.ProgressUpdate
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -28,6 +29,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileInputStream
 import java.io.IOException
+import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -244,23 +246,27 @@ class YtDlpEngine(context: Context) : VideoEngine {
                 latestTag = { fetchLatestTagWithRetry() },
                 fetchSums = { fetchTextWithRetry(it) },
                 download = { asset, expectedSha, progress ->
-                    val updateDir = File(File(app.cacheDir, "engine-update"), asset.tag)
-                    val temp = File(updateDir, "yt-dlp.part")
-                    val meta = File(updateDir, "yt-dlp.meta")
+                    val updateDir = File(File(app.cacheDir, ENGINE_UPDATE_DIR), asset.tag)
+                    val temp = File(updateDir, ENGINE_UPDATE_PART)
+                    val meta = File(updateDir, ENGINE_UPDATE_META)
                     downloadEngine(temp, meta, asset, expectedSha, progress)
                 },
                 readAssetVersion = { readEngineVersion(it) },
-                install = {
-                    installEngine(it)
+                install = { file ->
+                    installEngine(file)
+                    file.parentFile?.deleteRecursively()
                     cachedVersion = readVersion()
                 },
                 deleteAsset = { file ->
                     file.delete()
-                    File(file.parentFile, "yt-dlp.meta").delete()
+                    file.parentFile?.let { dir ->
+                        File(dir, ENGINE_UPDATE_META).delete()
+                        if (dir.listFiles().isNullOrEmpty()) dir.delete()
+                    }
                 },
                 onProgress = onProgress,
             )
-        } catch (e: kotlinx.coroutines.CancellationException) {
+        } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
             android.util.Log.e("OwnClipEngine", "engine update failed", e)
@@ -297,7 +303,7 @@ class YtDlpEngine(context: Context) : VideoEngine {
             try {
                 val tag = fetchLatestTag()
                 if (tag != null) return tag
-            } catch (e: kotlinx.coroutines.CancellationException) {
+            } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
                 lastError = e
@@ -344,7 +350,7 @@ class YtDlpEngine(context: Context) : VideoEngine {
         repeat(3) { attempt ->
             try {
                 return fetchText(url)
-            } catch (e: kotlinx.coroutines.CancellationException) {
+            } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
                 lastError = e
@@ -380,7 +386,7 @@ class YtDlpEngine(context: Context) : VideoEngine {
             if (attempt > 0) delay(1500L * attempt)
             try {
                 return downloader.download(fetcher, onProgress)
-            } catch (e: kotlinx.coroutines.CancellationException) {
+            } catch (e: CancellationException) {
                 throw e
             } catch (e: IOException) {
                 lastError = e
@@ -436,7 +442,7 @@ class YtDlpEngine(context: Context) : VideoEngine {
                 contentLength = open.getHeaderField("Content-Length")?.toLongOrNull(),
                 contentRange = open.getHeaderField("Content-Range"),
                 etag = open.getHeaderField("ETag"),
-                body = object : java.io.InputStream() {
+                body = object : InputStream() {
                     override fun read(): Int = body.read()
                     override fun read(b: ByteArray, off: Int, len: Int): Int = body.read(b, off, len)
                     override fun close() {
@@ -486,10 +492,17 @@ class YtDlpEngine(context: Context) : VideoEngine {
         private const val CONNECT_TIMEOUT_MS = 25_000
         private const val READ_TIMEOUT_MS = 60_000
         private const val MAX_DOWNLOAD_ATTEMPTS = 8
+        private const val ENGINE_UPDATE_DIR = "engine-update"
+        private const val ENGINE_UPDATE_PART = "yt-dlp.part"
+        private const val ENGINE_UPDATE_META = "yt-dlp.meta"
     }
 
     override fun cleanupStaleDownloads(activeJobIds: Set<String>) {
         DownloadFiles.cleanupOrphans(File(app.cacheDir, "downloads"), activeJobIds)
+        val currentTag = installedVersion()
+        File(app.cacheDir, ENGINE_UPDATE_DIR).listFiles()?.forEach { dir ->
+            if (dir.name != currentTag) dir.deleteRecursively()
+        }
     }
 
     private fun JSONObject.textOrNull(field: String): String? {
