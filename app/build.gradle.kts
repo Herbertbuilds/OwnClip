@@ -44,12 +44,6 @@ android {
         compose = true
     }
 
-    packaging {
-        jniLibs {
-            useLegacyPackaging = true
-        }
-    }
-
     signingConfigs {
         if (hasReleaseKeystore) {
             create("release") {
