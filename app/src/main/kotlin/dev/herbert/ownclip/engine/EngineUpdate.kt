@@ -25,6 +25,8 @@ internal interface ReleaseFetcher {
     suspend fun get(url: String, start: Long, ifRange: String?): ReleaseResponse
 }
 
+internal data class ContentRange(val start: Long, val end: Long, val total: Long?)
+
 internal object EngineUpdateHelpers {
     const val ASSET_NAME = "yt-dlp"
     const val SUMS_NAME = "SHA2-256SUMS"
@@ -56,12 +58,15 @@ internal object EngineUpdateHelpers {
         return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
-    fun parseContentRange(header: String?): Pair<Long, Long?>? {
-        val match = Regex("""bytes\s+(\d+)-(\d+)/(\d+|\*)""").find(header ?: return null)
+    fun parseContentRange(header: String?): ContentRange? {
+        val match = Regex("""^bytes (\d+)-(\d+)/(\d+|\*)$""").matchEntire(header ?: return null)
             ?: return null
         val start = match.groupValues[1].toLongOrNull() ?: return null
+        val end = match.groupValues[2].toLongOrNull() ?: return null
+        if (end < start) return null
         val total = match.groupValues[3].toLongOrNull()
-        return start to total
+        if (total != null && end >= total) return null
+        return ContentRange(start = start, end = end, total = total)
     }
 }
 
@@ -150,9 +155,12 @@ internal class EngineUpdateDownloader(
                 var total: Long? = null
                 if (code == 206) {
                     val range = EngineUpdate.parseContentRange(response.contentRange)
-                    val wrong = start == 0L || range == null || range.first != start ||
-                        (meta?.totalBytes != null && range.second != null &&
-                            meta.totalBytes != range.second) ||
+                    val wrong = start == 0L || range == null || range.start != start ||
+                        (range.total != null && range.end != range.total - 1) ||
+                        (response.contentLength != null &&
+                            range.end - range.start + 1 != response.contentLength) ||
+                        (meta?.totalBytes != null && range.total != null &&
+                            meta.totalBytes != range.total) ||
                         (meta?.etag != null && response.etag != null &&
                             response.etag != meta.etag)
                     if (wrong) {
@@ -165,7 +173,7 @@ internal class EngineUpdateDownloader(
                         throw IOException("server sent an unexpected range")
                     }
                     writeStart = start
-                    total = range.second ?: meta?.totalBytes
+                    total = range.total ?: meta?.totalBytes
                         ?: response.contentLength?.let { start + it }
                 } else {
                     temp.delete()

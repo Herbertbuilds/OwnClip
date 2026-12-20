@@ -33,7 +33,7 @@ data class EngineUpdate(val updated: Boolean, val version: String) {
 
         internal fun sha256(file: File): String = EngineUpdateHelpers.sha256(file)
 
-        internal fun parseContentRange(header: String?): Pair<Long, Long?>? =
+        internal fun parseContentRange(header: String?): ContentRange? =
             EngineUpdateHelpers.parseContentRange(header)
     }
 }

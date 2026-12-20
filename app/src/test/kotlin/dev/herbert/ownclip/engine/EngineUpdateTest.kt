@@ -130,6 +130,18 @@ class EngineUpdateTest {
     }
 
     @Test
+    fun parseContentRangeAcceptsSingleRangeAndRejectsMalformed() {
+        assertEquals(ContentRange(5, 9, 10), EngineUpdate.parseContentRange("bytes 5-9/10"))
+        assertEquals(ContentRange(0, 0, null), EngineUpdate.parseContentRange("bytes 0-0/*"))
+        assertNull(EngineUpdate.parseContentRange(null))
+        assertNull(EngineUpdate.parseContentRange("bytes 5-9/10, bytes 20-29/30"))
+        assertNull(EngineUpdate.parseContentRange("prefix bytes 5-9/10"))
+        assertNull(EngineUpdate.parseContentRange("bytes 9-5/10"))
+        assertNull(EngineUpdate.parseContentRange("bytes 5-10/10"))
+        assertNull(EngineUpdate.parseContentRange("bytes 5-9/10 trailing"))
+    }
+
+    @Test
     fun range206CorrectStartAppends() = runTest {
         val full = "helloworld".toByteArray()
         val (dl, part) = downloader(temp.root, sha(full))
