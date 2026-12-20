@@ -15,12 +15,15 @@ analytics, or server.
 - One download at a time in a foreground service, with a progress notification
   and Cancel.
 - Saved history with a retry action for failures and an interrupted-download
-  notice when the app was closed mid-download. Clear history in Settings
-  removes those entries without deleting the videos.
+  notice when the app was closed mid-download. Cancelled downloads are kept as
+  Canceled rows with Remove only. Clear history in Settings removes those
+  entries without deleting the videos.
 - Settings with the current yt-dlp version and an Update engine button. The
   bundled engine is yt-dlp 2026.12.12 plus the Python runtime and ffmpeg from
-  `youtubedl-android`. Updating downloads the latest yt-dlp release from GitHub
-  with progress, retries, and resume on slow or dropped connections.
+  `youtubedl-android`. Updating pins the latest yt-dlp release tag from GitHub
+  for the whole download, resumes with progress and retries, and checks the
+  file against SHA-256 from `SHA2-256SUMS` and validates its zipapp contents
+  before install.
 - Choose where files go: the default is `Movies/OwnClip`, and Change folder in
   Settings picks any folder through Android's folder picker.
 
