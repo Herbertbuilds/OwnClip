@@ -13,6 +13,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import dev.herbert.ownclip.core.JobCopy
 import dev.herbert.ownclip.data.DownloadJob
+import dev.herbert.ownclip.data.JobStatus
 import kotlin.math.roundToInt
 
 object Notifications {
@@ -65,15 +66,20 @@ object Notifications {
             .setProgress(0, 0, true)
             .build()
 
-    fun postProgress(context: Context, job: DownloadJob, cancelIntent: PendingIntent) {
+    fun postProgress(
+        context: Context,
+        job: DownloadJob,
+        cancelIntent: PendingIntent,
+        destinationLabel: String,
+    ) {
         if (!canNotify(context)) return
-        val indeterminate = job.status == dev.herbert.ownclip.data.JobStatus.MERGING ||
-            job.status == dev.herbert.ownclip.data.JobStatus.SAVING ||
-            job.status == dev.herbert.ownclip.data.JobStatus.QUEUED
+        val indeterminate = job.status == JobStatus.MERGING ||
+            job.status == JobStatus.SAVING ||
+            job.status == JobStatus.QUEUED
         val builder = NotificationCompat.Builder(context, CHANNEL_PROGRESS)
             .setSmallIcon(android.R.drawable.stat_sys_download)
             .setContentTitle(job.title)
-            .setContentText(JobCopy.progressText(job))
+            .setContentText(JobCopy.progressLabels(job, destinationLabel).joinToString(", "))
             .setOnlyAlertOnce(true)
             .setOngoing(true)
             .setShowWhen(false)

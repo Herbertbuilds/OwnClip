@@ -8,6 +8,8 @@ import org.junit.Test
 
 class JobCopyTest {
 
+    private val dest = "Movies/OwnClip"
+
     private fun job(
         status: JobStatus = JobStatus.DOWNLOADING,
         progress: Float = 0f,
@@ -30,16 +32,17 @@ class JobCopyTest {
     )
 
     @Test
-    fun queuedText() {
-        assertEquals("Waiting to start", JobCopy.progressText(job(status = JobStatus.QUEUED)))
+    fun queuedLabels() {
+        assertEquals(listOf("Waiting to start"), JobCopy.progressLabels(job(status = JobStatus.QUEUED), dest))
     }
 
     @Test
     fun downloadingVideoShowsEstimatedSizeAndEta() {
         assertEquals(
-            "Downloading video · 64% · 72 MB · 0:38 left",
-            JobCopy.progressText(
+            listOf("Downloading video", "64%", "72 MB", "0:38 left"),
+            JobCopy.progressLabels(
                 job(progress = 64f, stage = "video", etaSeconds = 38, estimatedBytes = 72_000_000L),
+                dest,
             ),
         )
     }
@@ -47,17 +50,18 @@ class JobCopyTest {
     @Test
     fun downloadingAudioWithoutSizeOrEta() {
         assertEquals(
-            "Downloading audio · 67%",
-            JobCopy.progressText(job(progress = 67f, stage = "audio")),
+            listOf("Downloading audio", "67%"),
+            JobCopy.progressLabels(job(progress = 67f, stage = "audio"), dest),
         )
     }
 
     @Test
     fun finishedSizeWinsOverEstimate() {
         assertEquals(
-            "Downloading video · 90% · 744 KB",
-            JobCopy.progressText(
+            listOf("Downloading video", "90%", "744 KB"),
+            JobCopy.progressLabels(
                 job(progress = 90f, stage = "video", estimatedBytes = 900_000L, sizeBytes = 744_412L),
+                dest,
             ),
         )
     }
@@ -65,13 +69,58 @@ class JobCopyTest {
     @Test
     fun mergingAndSavingText() {
         assertEquals(
-            "Merging video and audio…",
-            JobCopy.progressText(job(status = JobStatus.MERGING, stage = "merging")),
+            listOf("Merging video and audio…"),
+            JobCopy.progressLabels(job(status = JobStatus.MERGING, stage = "merging"), dest),
         )
         assertEquals(
-            "Saving to Movies/OwnClip…",
-            JobCopy.progressText(job(status = JobStatus.SAVING, stage = "saving")),
+            listOf("Saving to $dest…"),
+            JobCopy.progressLabels(job(status = JobStatus.SAVING, stage = "saving"), dest),
         )
+        assertEquals(
+            listOf("Saved to $dest"),
+            JobCopy.progressLabels(job(status = JobStatus.DONE), dest),
+        )
+    }
+
+    @Test
+    fun customDestinationLabelAppearsInSavingAndDone() {
+        val label = "My clips"
+        assertEquals(
+            listOf("Saving to My clips…"),
+            JobCopy.progressLabels(job(status = JobStatus.SAVING), label),
+        )
+        assertEquals(
+            listOf("Saved to My clips"),
+            JobCopy.progressLabels(job(status = JobStatus.DONE), label),
+        )
+    }
+
+    @Test
+    fun canceledAndFailedHaveSingleLabel() {
+        assertEquals(listOf("Canceled"), JobCopy.progressLabels(job(status = JobStatus.CANCELED), dest))
+        assertEquals(
+            listOf("Download failed"),
+            JobCopy.progressLabels(job(status = JobStatus.FAILED), dest),
+        )
+    }
+
+    @Test
+    fun stateDescriptionPerStatusIsDotFree() {
+        val cases = listOf(
+            job(status = JobStatus.DOWNLOADING, progress = 64f) to "Downloading, 64 percent",
+            job(status = JobStatus.QUEUED) to "Waiting to start",
+            job(status = JobStatus.MERGING) to "Merging",
+            job(status = JobStatus.SAVING) to "Saving",
+            job(status = JobStatus.DONE) to "Saved",
+            job(status = JobStatus.CANCELED) to "Canceled",
+            job(status = JobStatus.FAILED).copy(errorTitle = "Could not reach the platform") to
+                "Could not reach the platform",
+        )
+        cases.forEach { (j, expected) ->
+            val text = JobCopy.stateDescription(j)
+            assertEquals(expected, text)
+            assertTrue("middle dot in $text", !text.contains("·"))
+        }
     }
 
     @Test

@@ -266,7 +266,11 @@ private fun HomeContent(
                     Spacer(Modifier.height(10.dp))
                 }
                 items(active, key = { "active-${it.id}" }) { job ->
-                    ActiveJobCard(job = job, onCancel = { onCancelJob(job.id) })
+                    ActiveJobCard(
+                        job = job,
+                        onCancel = { onCancelJob(job.id) },
+                        destinationLabel = destinationLabel,
+                    )
                     Spacer(Modifier.height(12.dp))
                 }
             }

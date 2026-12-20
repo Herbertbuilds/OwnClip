@@ -131,7 +131,12 @@ class DownloadService : Service() {
             if (force || now - lastNotifyAt >= 300 || abs(current.progress - lastNotifyProgress) >= 2f) {
                 lastNotifyAt = now
                 lastNotifyProgress = current.progress
-                Notifications.postProgress(this, current, cancelPendingIntent(id))
+                Notifications.postProgress(
+                    this,
+                    current,
+                    cancelPendingIntent(id),
+                    graph.locations.current().label,
+                )
             }
         }
         maybePostProgress(force = true)

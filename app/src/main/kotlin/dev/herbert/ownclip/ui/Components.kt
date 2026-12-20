@@ -393,6 +393,7 @@ fun InlineNotice(
 fun ActiveJobCard(
     job: DownloadJob,
     onCancel: () -> Unit,
+    destinationLabel: String,
     modifier: Modifier = Modifier,
 ) {
     val indeterminate = job.status == JobStatus.QUEUED ||
@@ -425,7 +426,7 @@ fun ActiveJobCard(
                     progress = job.progress / 100f,
                     indeterminate = indeterminate,
                     modifier = Modifier.weight(1f),
-                    stateDescription = JobCopy.progressText(job),
+                    stateDescription = JobCopy.stateDescription(job),
                 )
                 Spacer(Modifier.width(14.dp))
                 Text(
@@ -436,12 +437,18 @@ fun ActiveJobCard(
             }
             Spacer(Modifier.height(4.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = JobCopy.progressText(job),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.weight(1f),
-                )
+                ) {
+                    JobCopy.progressLabels(job, destinationLabel).forEach { label ->
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
                 TextAction(
                     text = "Cancel",
                     onClick = onCancel,
