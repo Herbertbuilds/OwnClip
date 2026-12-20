@@ -172,12 +172,13 @@ class DownloadService : Service() {
             if (queueState.isCancelRequested(id)) throw DownloadCanceledException()
 
             val saved = graph.saver.saveVideo(file, initial.title)
-            if (queueState.isCancelRequested(id) || store.get(id)?.status == JobStatus.CANCELED) {
-                graph.saver.deleteSaved(saved)
-                throw DownloadCanceledException()
-            }
-            store.update(id) {
-                it.copy(
+            val committed = commitSavedOrCancel(
+                queueState = queueState,
+                id = id,
+                saved = saved,
+                deleteSaved = { graph.saver.deleteSaved(it) },
+            ) { job ->
+                job.copy(
                     status = JobStatus.DONE,
                     progress = 100f,
                     stage = null,
@@ -191,6 +192,7 @@ class DownloadService : Service() {
                     errorIsExtractor = false,
                 )
             }
+            if (!committed) throw DownloadCanceledException()
             Notifications.cancelProgress(this)
             val done = store.get(id)
             if (done != null) {
@@ -233,21 +235,12 @@ class DownloadService : Service() {
     }
 
     private fun cancelJob(id: String) {
-        val store = graph.jobStore
-        val before = store.get(id)
-        if (before == null) {
-            finishIfIdle()
-            return
+        val outcome = synchronized(lock) {
+            dispatchCancel(queueState, id) { graph.engine.cancel(it) }
         }
-        val outcome = synchronized(lock) { queueState.cancel(id) }
         when (outcome) {
-            CancelOutcome.QUEUED_CANCELED -> finishIfIdle()
-            CancelOutcome.ACTIVE_CANCEL_REQUESTED -> {
-                if (before.status == JobStatus.DOWNLOADING || before.status == JobStatus.MERGING) {
-                    graph.engine.cancel(id)
-                }
-            }
-            CancelOutcome.NONE -> finishIfIdle()
+            CancelOutcome.QUEUED_CANCELED, CancelOutcome.NONE -> finishIfIdle()
+            CancelOutcome.ACTIVE_CANCEL_REQUESTED -> Unit
         }
     }
 
@@ -311,4 +304,17 @@ class DownloadService : Service() {
             runCatching { context.startService(intent) }
         }
     }
+}
+
+internal suspend fun <T> commitSavedOrCancel(
+    queueState: DownloadQueueState,
+    id: String,
+    saved: T,
+    deleteSaved: suspend (T) -> Unit,
+    done: (DownloadJob) -> DownloadJob,
+): Boolean {
+    if (queueState.commitSaved(id, done)) return true
+    deleteSaved(saved)
+    queueState.markCanceled(id)
+    return false
 }

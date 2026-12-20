@@ -3,7 +3,9 @@ package dev.herbert.ownclip.service
 import dev.herbert.ownclip.data.DownloadJob
 import dev.herbert.ownclip.data.JobStatus
 import dev.herbert.ownclip.data.JobStore
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -97,7 +99,48 @@ class DownloadQueueStateTest {
     }
 
     @Test
-    fun cancelRequestExpiresAfterDuration() {
+    fun cancelAfterWorkerClaimsQueuedJobStillCancelsEngine() {
+        val (store, state) = setUpStore()
+        store.add(job("q"))
+        state.enqueue("q")
+        // Reproduce the old race: the service read QUEUED before the worker claimed.
+        assertEquals(JobStatus.QUEUED, store.get("q")?.status)
+        assertEquals("q", state.poll())
+        assertNotNull(state.claim("q"))
+        assertEquals(JobStatus.DOWNLOADING, store.get("q")?.status)
+        val canceled = mutableListOf<String>()
+        val outcome = dispatchCancel(state, "q") { canceled += it }
+        assertEquals(CancelOutcome.ACTIVE_CANCEL_REQUESTED, outcome)
+        assertEquals(listOf("q"), canceled)
+        assertTrue(state.markCanceled())
+        assertEquals(JobStatus.CANCELED, store.get("q")?.status)
+    }
+
+    @Test
+    fun cancelArrivingDuringSavingRollsBackAndEndsCanceled() = runTest {
+        val (store, state) = setUpStore()
+        store.add(job("s"))
+        state.enqueue("s")
+        state.poll()
+        state.claim("s")
+        store.update("s") { it.copy(status = JobStatus.SAVING, progress = 97f) }
+        val deleted = mutableListOf<String>()
+        // saveVideo is in flight; cancel arrives during the SAVING window.
+        assertEquals(CancelOutcome.ACTIVE_CANCEL_REQUESTED, state.cancel("s"))
+        val committed = commitSavedOrCancel(
+            queueState = state,
+            id = "s",
+            saved = "content://saved/s",
+            deleteSaved = { deleted += it },
+            done = { it.copy(status = JobStatus.DONE, progress = 100f) },
+        )
+        assertFalse(committed)
+        assertEquals(listOf("content://saved/s"), deleted)
+        assertEquals(JobStatus.CANCELED, store.get("s")?.status)
+    }
+
+    @Test
+    fun cancelRequestDoesNotExpireWhileJobActive() {
         val store = JobStore(File(temp.root, "jobs.json"))
         store.load()
         var clock = 1_000L
@@ -109,6 +152,8 @@ class DownloadQueueStateTest {
         state.cancel("a")
         assertTrue(state.isCancelRequested("a"))
         clock += 501L
-        assertTrue(!state.isCancelRequested("a"))
+        assertTrue(state.isCancelRequested("a"))
+        assertTrue(state.markCanceled())
+        assertEquals(JobStatus.CANCELED, store.get("a")?.status)
     }
 }

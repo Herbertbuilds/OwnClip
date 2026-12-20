@@ -12,6 +12,21 @@ enum class CancelOutcome {
 }
 
 /**
+ * Applies a cancel request and always stops an accepted active job's engine.
+ * The service used to decide from a status read outside the state lock, which
+ * skipped the engine cancel when a worker claimed the job first.
+ */
+internal fun dispatchCancel(
+    queueState: DownloadQueueState,
+    id: String,
+    onEngineCancel: (String) -> Unit,
+): CancelOutcome {
+    val outcome = queueState.cancel(id)
+    if (outcome == CancelOutcome.ACTIVE_CANCEL_REQUESTED) onEngineCancel(id)
+    return outcome
+}
+
+/**
  * Owns queue membership and the cancel-request flags for the download
  * service. Job status writes go through [JobStore.updateIf] so the store lock
  * decides races between claiming a queued job and cancelling it.
@@ -93,10 +108,22 @@ class DownloadQueueState(
     @Synchronized
     fun isCancelRequested(id: String): Boolean = isCancelRequestedLocked(id)
 
-    /** Marks the active job CANCELED at a safe point; returns true if it changed. */
+    /**
+     * Writes the DONE state only if no cancel arrived while saving. Runs under
+     * this state's lock so [cancel] cannot interleave between the check and
+     * the DONE update.
+     */
     @Synchronized
-    fun markCanceled(): Boolean {
-        val id = currentId ?: return false
+    fun commitSaved(id: String, transform: (DownloadJob) -> DownloadJob): Boolean {
+        if (isCancelRequestedLocked(id)) return false
+        val job = store.get(id) ?: return false
+        if (job.status == JobStatus.CANCELED || !job.status.isActive) return false
+        return store.updateIf(id, predicate = { it.status.isActive }, transform = transform)
+    }
+
+    /** Marks the job CANCELED at a safe point; returns true if it changed. */
+    @Synchronized
+    fun markCanceled(id: String): Boolean {
         cancelRequestedAt.remove(id)
         return store.updateIf(
             id,
@@ -104,6 +131,10 @@ class DownloadQueueState(
             transform = { canceledCopy(it) },
         )
     }
+
+    /** Marks the active job CANCELED at a safe point; returns true if it changed. */
+    @Synchronized
+    fun markCanceled(): Boolean = currentId?.let { markCanceled(it) } ?: false
 
     /** Called when the service is destroyed; marks the in-flight job CANCELED. */
     @Synchronized
@@ -130,6 +161,7 @@ class DownloadQueueState(
 
     private fun isCancelRequestedLocked(id: String): Boolean {
         val at = cancelRequestedAt[id] ?: return false
+        if (store.get(id)?.status?.isActive == true) return true
         if (now() - at > durationMs) {
             cancelRequestedAt.remove(id)
             return false
